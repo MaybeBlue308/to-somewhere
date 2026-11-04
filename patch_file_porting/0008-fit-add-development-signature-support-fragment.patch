@@ -1,0 +1,28 @@
+From f474d4c16f7dfb9cf0f722e25e5b5e51855d240c Mon Sep 17 00:00:00 2001
+From: Porting work <porting.invalid@example.invalid>
+Date: Mon, 2 Nov 2026 08:58:55 +0700
+Subject: [PATCH 8/8] fit: add development signature support fragment
+
+---
+ configs/viettel_sovra_rocket_fit_dev.config | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+ create mode 100644 configs/viettel_sovra_rocket_fit_dev.config
+
+diff --git a/configs/viettel_sovra_rocket_fit_dev.config b/configs/viettel_sovra_rocket_fit_dev.config
+new file mode 100644
+index 00000000000..1b7168ac1a0
+--- /dev/null
++++ b/configs/viettel_sovra_rocket_fit_dev.config
+@@ -0,0 +1,9 @@
++# Development verification support only: this fragment does not provision keys
++# and does not enforce a signed boot policy. Do not use as a secure profile.
++CONFIG_FIT=y
++CONFIG_FIT_SIGNATURE=y
++CONFIG_RSA=y
++CONFIG_RSA_VERIFY=y
++CONFIG_SHA256=y
++CONFIG_CMD_BOOTM=y
++# CONFIG_LEGACY_IMAGE_FORMAT is not set
+-- 
+2.43.0
+

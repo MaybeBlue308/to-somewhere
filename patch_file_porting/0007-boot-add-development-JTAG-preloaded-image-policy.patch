@@ -1,0 +1,24 @@
+From 18571dc18108c6d97b71328112700a70daec5801 Mon Sep 17 00:00:00 2001
+From: Porting work <porting.invalid@example.invalid>
+Date: Mon, 2 Nov 2026 08:58:14 +0700
+Subject: [PATCH 7/8] boot: add development JTAG preloaded image policy
+
+---
+ board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env b/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env
+index 70d3c415ed3..ca304bb1b89 100644
+--- a/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env
++++ b/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env
+@@ -21,3 +21,7 @@ check_dtb=if fdt addr -q ${qspi_dtb_addr}; then true; else setenv boot_errmsg no
+ check_kernel=setexpr kernel_magic_addr ${qspi_kernel_addr} + 0x38; if itest.l *${kernel_magic_addr} == 0x05435352; then true; else setenv boot_errmsg no_riscv_image_at_${qspi_kernel_addr}; false; fi
+ get_rootfs_size=if fdt addr -q ${qspi_dtb_addr} && fdt get value rootfs_start /chosen linux,initrd-start 1 && fdt get value rootfs_end /chosen linux,initrd-end 1; then setexpr rootfs_size ${rootfs_end} - ${rootfs_start}; else setenv boot_errmsg initrd_size_missing_in_source_dtb; false; fi
+ boot_qspi=setenv boot_errmsg; if run check_dtb && run check_kernel && run get_rootfs_size; then if fdt header get fdt_size totalsize && cp.b ${qspi_dtb_addr} ${fdt_addr_r} ${fdt_size} && setexpr kernel_size_addr ${qspi_kernel_addr} + 0x10 && setexpr.l kernel_size *${kernel_size_addr} && cp.b ${qspi_kernel_addr} ${kernel_addr_r} ${kernel_size} && cp.b ${qspi_rootfs_addr} ${ramdisk_addr_r} ${rootfs_size}; then booti ${kernel_addr_r} ${ramdisk_addr_r}:${rootfs_size} ${fdt_addr_r}; setenv boot_errmsg booti_returned; fi; fi; run boot_fail
++
++# Development-only JTAG boot: debugger preloads images and sets jtag_initrd_size.
++# Not a verified-boot path. Use only with an authorized debug profile.
++boot_jtag=if test -n "${jtag_initrd_size}" && fdt addr -q ${fdt_addr_r} && setexpr jtag_magic_addr ${kernel_addr_r} + 0x38 && itest.l *${jtag_magic_addr} == 0x05435352; then booti ${kernel_addr_r} ${ramdisk_addr_r}:${jtag_initrd_size} ${fdt_addr_r}; fi; echo [VIETTEL SOVRA BOOT] JTAG boot failed or returned; false
+-- 
+2.43.0
+

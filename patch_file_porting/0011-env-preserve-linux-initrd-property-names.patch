@@ -1,0 +1,22 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Porting work <porting.invalid@example.invalid>
+Date: Mon, 2 Nov 2026 10:45:00 +0700
+Subject: [PATCH] env: preserve Linux initrd property names for Rocket
+
+Prevent the compiler predefined linux macro from changing Device Tree
+property names in the board-specific default environment.
+
+---
+diff --git a/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env b/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env
+index 4c96997..84726be 100644
+--- a/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env
++++ b/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env
+@@ -1,3 +1,6 @@
++/* Preserve Device Tree property names through CPP. */
++#undef linux
++
+ stdin=serial
+ stdout=serial
+ stderr=serial
+-- 
+2.43.0
