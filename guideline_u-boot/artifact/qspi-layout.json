@@ -1,0 +1,113 @@
+{
+  "aperture_base": 3221225472,
+  "capacity": 67108864,
+  "cpu_aperture_base": 3221225472,
+  "fill_byte": "0xff",
+  "flash_type": "qspi-x4-single",
+  "image": {
+    "filename": "qspi-flash.bin",
+    "sha256": "c8a4e79677ee1bbb12e1dadad3e1d7ce110d7df32bcd3afebda32cfc27c486da",
+    "size": 67108864
+  },
+  "mode": "linear-read",
+  "payloads": [
+    {
+      "artifact_key": "fsbl",
+      "cpu_address": 3221225472,
+      "filename": "riscv-fsbl.bin",
+      "flash_address": 3221225472,
+      "flash_offset": 0,
+      "max_size": 1048576,
+      "program_filename": "riscv-fsbl.bin",
+      "ram_address": null,
+      "sha256": "328784b0bec8a51482b997692cc645a9e8ef2d580f06f63e373dcf3b714103a1",
+      "size": 1236
+    },
+    {
+      "artifact_key": "fw_jump",
+      "cpu_address": 3222274048,
+      "filename": "fw_jump.bin",
+      "flash_address": 3222274048,
+      "flash_offset": 1048576,
+      "max_size": 2097152,
+      "program_filename": "fw_jump.bin",
+      "ram_address": 2147483648,
+      "sha256": "62337b056b5452950baa2a0416c2a841403589b03a85ee885b33774adb242b32",
+      "size": 273352
+    },
+    {
+      "artifact_key": "uboot",
+      "cpu_address": 3224371200,
+      "filename": "u-boot.bin",
+      "flash_address": 3224371200,
+      "flash_offset": 3145728,
+      "max_size": 2097152,
+      "program_filename": "u-boot.bin",
+      "ram_address": 2149580800,
+      "sha256": "1a22de98900b6a6d8e3c5607b06246e5a18bdda6e5cf0c9a4baa06935ccd0fa5",
+      "size": 512048
+    },
+    {
+      "artifact_key": "dtb",
+      "cpu_address": 3226468352,
+      "filename": "dtb.dtb",
+      "flash_address": 3226468352,
+      "flash_offset": 5242880,
+      "max_size": 1048576,
+      "program_filename": "dtb.dtb",
+      "ram_address": 2181038080,
+      "sha256": "54505372eb44f601949954f7c40c5abd4e36229f0cf0c40cd75b69ac17bfaf9c",
+      "size": 3785
+    },
+    {
+      "artifact_key": "kernel",
+      "cpu_address": 3227516928,
+      "filename": "kernel.bin",
+      "flash_address": 3227516928,
+      "flash_offset": 6291456,
+      "max_size": 20971520,
+      "program_filename": "kernel.bin",
+      "ram_address": 2164260864,
+      "sha256": "68c00c6e5f070dbc439deec4ada198b74c9628cadfd80f82460611b3aecf3d5b",
+      "size": 15440896
+    },
+    {
+      "artifact_key": "rootfs",
+      "cpu_address": 3248488448,
+      "filename": "rootfs.bin",
+      "flash_address": 3248488448,
+      "flash_offset": 27262976,
+      "max_size": 39845888,
+      "program_filename": "rootfs.bin",
+      "ram_address": 2214592512,
+      "sha256": "912297bb791b342d36a9d9a0876bbb73c156c4d887db53fcf455cd666b3671f4",
+      "size": 22738658
+    }
+  ],
+  "program_script": "program-qspi.sh",
+  "programmer_fsbl": {
+    "filename": "qspi-programmer-fsbl.elf",
+    "sha256": "9fea86f1798fb6286d932dab6afcb972854033f1c8e061d0cc801c9c7ad68167",
+    "size": 586280
+  },
+  "schema": 1,
+  "variant": "rocket-2core-opensbi-uboot-qspi",
+  "verify_after_program": true,
+  "external_environment": {
+    "controller": "sifive,spi0",
+    "spi_bus": 1,
+    "chip_select": 0,
+    "permitted_range": {
+      "offset": 7340032,
+      "size": 1048576
+    },
+    "primary": {
+      "offset": 7340032,
+      "size": 131072
+    },
+    "redundant": {
+      "offset": 7864320,
+      "size": 131072
+    }
+  }
+}

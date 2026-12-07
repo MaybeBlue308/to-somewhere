@@ -1,0 +1,217 @@
+BootROM v0.7
+bootrom_media_read: begin 
+bootrom_media_read: begin 
+Boot slot A
+FSBL boot stages from PS-QSPI; external NOR iFSBL copy OpenSBI from PS-QSPI
+FSBL first DDR 64-bit store completed
+FSBL verify OpenSBI: crc32=0x8b5697ec expected=0x8b5697ec OK
+FSBL copy U-Boot from PS-QSPI
+FSBL first DDR 64-bit store completd
+0x75cffc95 expected=0x75cffc95 OK
+FSBL handoff -> OpenSBI
+
+OpenSBI v1.6
+   ____                    _____ ____ _____
+  / __ \                  / ____|  _ \_   _|
+ | |  | |_ __   ___ _ |_) || |
+ | |  | | '_ \ / _ \ '_ \ \___ \|  _ < | |
+ | |__| | |_) |  __/ | | |____) | |_) || |_
+  \____/| .__/ \____/|____/_____|
+        | |
+        |_|
+
+Platform Name               : ucb-bar,chipyard
+Platform Features           : medeleg
+Platform HART Count         : 2
+PlatformIPI Device         : aclint-mswi
+Platform Timer Device       : aclint-mtimer @ 500000Hz
+Platform Console Device     : sifive_art
+Platform HSM Device         : ---
+Platform PMU Device         : ---
+Platform Reboot Device      : htif
+Platform Shutdownice    : htif
+Platform Suspend Device     : ---
+Platform CPPC Device        : ---
+Firmware Base               : 0x80000000
+Firmware Size               : 337 KB
+Firmware RW Offset          : 0x40000
+Firmware RW Size            : 81 KB
+Firmware Heap Offset        : 0x4a000
+Firmware Heap Size          : 41 KB (total), 2 KB (reserved), 13 KB (used), 25 KB (free)
+Firmware : 4096 B (total), 440 B (used), 3656 B (free)
+Runtime SBI Version         : 2.0
+Standard SBI Extensions     : time,rfnc,ipi,ba,srst,pmu,dbcn,legacy
+Experimental SBI Extensions : fwft,dbtr,sse
+
+Domain0 Name                : roooot HART           : 0
+Domain0 HARTs               : 0*,1*
+Domain0 Region00            : 0x0000000002000000-0x000000000200ffff(I,R,W) S/U: ()
+Domain0 Region01            : 0x0000000080040000-0x000000008005ffff M: (R,W) S/U: ()
+Domain0 Region02            : 0x0000000080000000-0x000000008003ffff M: (R,X) S/U: ()
+Domain0 Region03            : 0x000000000c000000-0x0000fffffff M: (I,R,W) S/U: (R,W)
+Domain0 Region04            : 0x0000000000000000-0xffffffffffffffff M: () S/U: (R,W,X)
+       : 0x0000000080200000
+Domain0 Next Arg1           : 0x0000000082200000
+Domain0 Next Mode           : S-mode
+Domain0 Sys        : yes
+Domain0 SysSuspend          : yes
+
+Boot HART ID                : 0
+Boot HART Domroot
+Boot HART Priv Version      : v1.12
+Boot HART Base ISA          : rv64imafdcx
+Boot HART ISA Extensions    : sdtrig
+Boott         : 8
+Boot HART PMP Granularity   : 2 bits
+Boot HART PMP Address Bits  : 30
+Boot HART 00000)
+Boot HART Debug Triggers    : 1 triggers
+Boot HART MIDELEG           : 0x0000000000000222
+Boot HART MEDELEG           00000000b109
+-Boot 2024.01-dirty (Oct 16 2026 - 15:08:19 +0700)
+
+CPU:   rv64imafdcbzicsr_zifencei_zihpm_zfh_zba_zbb_zbs_xrocket
+Model: SOV102 external SPI NOR
+DRAM:  2 GiB
+ore:  12 devices, 9 uclasses, devicetree: separate
+Warning: Unexpected devicetree source (not from a prior stage)Warning: U-Boofunction properly
+m SPIFlash... w25q64cv with page size 256 Bytes, erase size 4 KiB, total 8 MiB
+[SOVRA ENV] A: CRC invalid, B: CRC invalid
+*** Warning - bad CRC, using default environment
+
+SOVRA ENV] Selected: built-in defaults
+In:    serial@10020000
+Out:   serial@10020000
+Err:   serial@10020000
+to ff757a30
+t any key to stop autoboot:  3  1  0 
+Legacy distro boot: mmc0 dhcp qspi
+[SOVRA BOOT] Trying mmc0
+MMC Device 0 not found
+[SOVRA BOOT] FAIL mmc0: MMC0 controller/deunavailable (rc=1)
+[SOVRA BOOT] Trying dhcp
+[SOVRA BOOT] FAIL dhcp: Ethernet interface unavailable (rc=1)
+[SOVRA BOOT] Trying qspi
+[SOVRA BOOT] Boot source: QSPI (dtb 0xc0500000, kernel 0xc0600000, rootfs 0xc1a00000)
+SOVRA BOOT] booti kernel=0x81000000 initrd=0x84000000:15af6e2 fdt=0x82000000
+Moving Image from 0x81000000 to 0x80200000, end=81# Flattened Device Tree blob at 82000000
+   Booting using the fdt blob at 0x82000000
+Working FDT set to 82000000
+   Loading Device Tree to 00000000fe74e000, end 00000000fe751ec8 ... OK
+Working FDT set to fe74e000
+
+Starting kernel ...
+
+0.000000] Linux version 6.6.0 (oe-user@oe-host) (riscv64-poky-linux-gcc (GCC) 13.4.0, GNU ld (GNU Binutils) 2.42.0.20240723) #1 Oct 30 02:31:08 UTC 2023
+[    0.000000] Machine model: SOVRA Rocket ZCU102 board
+[    0.000000] SBI specification v2.0 detected
+[    0.000000] SBI implementation ID=0x1 Version=0x10006
+[    0.000000] SBI TIME extension detected
+[    0.000000] SBI IPI extension detected
+[    0.000000] SBI RFENCE extension detected
+[    0.000000] SBI SRST extension detected
+[    0.000000] efi: UEFI not found.
+[    0.000000] OF: reserved mem: 0x0000000080000000..0x000000008003ffff (256 KiB) nomap non-reusle mmode_resv1@80000000
+[    0.000000] OF: reserved mem: 0x0000000080040000..0x000000008005ffff (128 KiB) nomap non-reusable mmode_resv0@80040000
+[    0.000000] Zone ranges:
+[    0.000000]   DMA32    [mem 0x0000000080000000-0x00000000ffffffff]
+[    0  Normal   empty
+[    0.000000] Movable zone start for each node
+[    0.000000] Early memory node ranges
+[    0.000000]   node   0: [mem 0x0000000080000000-0x000000008005ffff]
+[    0.000000]   node   0: [mem 0x0000000080060000-0x00000000ffffffff]
+[    0.000000] Initmem setup node 0 [mem 0x0000000080000000-0x00000000ffffffff]
+[    0.000000] SBI HSM extension detected
+[    0.000000] Falling back to deprecated "riscv,isa"
+[    0.000000] riscv: base ISA extensions abcdfim
+[    0.000000] riscv:ELF capabilities acdfim
+[    0.000000] percpu: Embedded 17 pages/cpu s32632 r8192 d28808 u69632
+[    0.000000] Kernel command line: root=/dev/ram rw console=ttySIF0,115200 earlycon=sbi
+[    0.000000] Dentry cache hash table entries: 262144 (order: 9, 2097152 bytes, linear)
+[    0.000000] Inode-cache hash table entries: 131072 (order: 8, 1048576 bytes, linear)
+[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 517120
+[    0.000000] mem auto-init: stack:all(zero), heap alloc:off, heap free:off
+[    0.000000] Memory: 2009796K/2097152K available (5005K kernel code, 4729K rwdata, 2048K rodata, 2157K init, 360K bss, 87356K reserved, 0K cma-reserved)
+[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=2, Nodes=1
+[    0.000000] rcu: Hierarchical RCU implementation.
+[    0.000000] rcu: 	RCU event tracing is enabled.
+[    0.000000] rcu: 	RCU restricting CPUs from NR_CPUS=4 to nr_cpu_ids=2.
+[    0.000000] rcu: 	RCU debug extended QS entry/exit.
+[    0.000000] rcu: RCU calculat value of scheduler-enlistment delay is 25 jiffies.
+[    0.000000] rcu: Adjusting geometry for rcu_fanout_leaf=16, nr_cpu_ids=2
+[    0.000000] NR_IRQS: 64, nr_irqs: 64, preallocated irqs: 0
+[    0.000000] riscv-intc: 64 local interrupts mapped
+[    0000000] plic: interrupt-controller@c000000: mapped 1 interrupts with 2 handlers for 4 contexts.
+[    0.000000] riscv: providing IPIs using SBI IPI extension
+[    0.000000] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.000000] clcksource: riscv_clocksource: mask: 0xffffffffffffffff max_cycles: 0x1d854df40, max_idle_ns: 7052723233920 ns
+[    0.000004] sc_clock: 64 bits at 500kHz, resolution 2000ns, wraps every 4398046511000ns
+[    0.000340] Console: colour dummy device 80x25
+[ 0.000428] Calibrating delay loop (skipped), value calculated using timer frequency.. 1.00 BogoMIPS (lpj=2000)
+[    0.000464] pid_max: default: 32768 minimum: 301
+[    0.000874] Mount-cache hash table entries: 4096 (order: 3, 32768 bytes, linear)
+[    0.001004] Mountpoint-cache hash table entries: 4096 (order: 3, 32768 bytes, linear)
+[    0.005478] riscv: ELF compat mode unsupported
+[    0.005504] ASID allocator disabled (0 bits)
+[    0.005936] rcu: Hierarchical SRCU implementation.
+[    0.00595] rcu: 	Max phase no-delay instances is 1000.
+[    0.006680] EFI services will not be available.
+[    0.007364] smp: Bringing up secondary CPUs ...
+[    1.026254] CPU1: failed to come online
+[    1.026396] smp: Brought up 1 node, 1 CPU
+[    1.027838]devtmpfs: initialized
+[    1.031630] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645041785100000 ns
+[    1.031674] futex hash table entries: 512 (order: 3, 32768 bytes, linear)
+[    1.034238] NET: Registered PF_NETLINK/F_ROUTE protocol family
+[    1.036042] DMA: preallocated 256 KiB GFP_KERNEL pool for atomic allocations
+[    1.036138] DMA: preallocated 256 KiB GFP_KERNEL|GFP_DMA32 pool for atomic allocations
+[    1.036772] cpuidle: using governor menu
+[    1.062430] cpu0: Ratio of byte access time to unaligned word access is 0.01, unaligned accesses are slow
+[    1.069338] clocksource: Switched to clocksource riscv_clocksource
+[    1.092926] NET: Registered PF_INET protocol family
+[    1.094178] IP idents hash tale entries: 32768 (order: 6, 262144 bytes, linear)
+[    1.105852] tcp_listen_portaddr_hash hash table entries: 1024 (order: 3, 32768 bytes, linear)
+[    1.106042] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[    1.106080] TP established hash table entries: 16384 (order: 5, 131072 bytes, linear)
+[    1.106864] TCP bind hash table entries: 16384 (order: 8, 1048576 bytes, linear)
+[    1.112014] TCP: Hash tables configured (established 16384 bind 16384)
+[    1.112614] UDP hah table entries: 1024 (order: 4, 98304 bytes, linear)
+[    1.113108] UDP-Lite hash table entries: 1024 (order: 4, 98304 bytes, linear)
+[    1.114046] NET: Registered PF_UNIX/PF_LOCAL protocol family
+[    1.115642] RPC: Registered named UNIX socket tranport module.
+[    1.115664] RPC: Registered udp transport module.
+[    1.115674] RPC: Registered tcp transport module.
+[    1.115684] RPC: Registered tcp-with-tls transport module.
+[    1.115694] RPC: Registered tcp NFSv4.1 backchannel transport modul.
+[    1.117526] Unpacking initramfs...
+[    1.130674] workingset: timestamp_bits=62 max_order=19 bucket_order=0
+[    1.134912] NFS: Registering the id_resolver key type
+[    1.135006] Key type id_resolver registered
+[    1.135020] Key type id_legacyregistered
+[    1.135078] nfs4filelayout_init: NFSv4 File Layout Driver Registering...
+[    1.135094] nfs4flexfilelayout_init: NFSv4 Flexfile Layout Driver Registering...
+[    1.135636] io scheduler mq-deadline registered
+[    1.135656] io scheduler kyber registered
+[    1.459836] 10020000.serial: ttySIF0 at MMIO 0x10020000 (irq = 12, base_baud = 3125000) is a SiFive UART v0[    1.459890] printk: console [ttySIF0] enabled
+odule loaded
+ly
+1118] Segment Routing with IPv6
+[    1.592078] sit: IPv6, IPv4 and MPLS over IPv4 tunneling driver
+family
+er registered
+    1.663274] clk: Disabling unused clocks
+[    4.906862] Freeing initrd memory: 22204K
+[    4.915884] Freeing unused kernel image (initmem) memory: 2156K
+[    4.917452] Run /init as init process
+INIT: ersion 3.04 booting
+cat: /proc/uptime: No such file or directory
+[BOOTTIME] rcS start: s
+Fri Mar  9 12:34:56 UTC 2018
+[    8.429382] random: crng init done
+INIT: ntering runlevel: 5
+Configuring network interfaces... 
+Starting syslogd/klogd: done
+BOOTTIME] login unlocked: 8.75s
+Poky (Yocto Project Reference Distro) 5.0.19 cva6-zcu102 ttySIF0
+
+cva6-zcu102 login: 

@@ -1,0 +1,1154 @@
+diff --git a/arch/riscv/Kconfig b/arch/riscv/Kconfig
+index 6d0d812ddb5..e6ca8fb1e3b 100644
+--- a/arch/riscv/Kconfig
++++ b/arch/riscv/Kconfig
+@@ -398,6 +398,29 @@ config XIP
+ 	  from a NOR flash memory without copying the code to ram.
+ 	  Say yes here if U-Boot boots from flash directly.
+ 
++config RISCV_SINGLE_HART_HANDOFF
++	bool "Trust a single-hart previous-stage handoff"
++	depends on SBI_V02
++	help
++	  Skip the RAM-backed hart lottery when an SBI v0.2 previous stage
++	  guarantees that exactly one hart enters U-Boot. This permits a warm
++	  reboot to re-enter the same U-Boot image without stale lottery state.
++
++config SOVRA_ZCU102
++	bool "SOVRA ZCU102 hardware mode"
++	depends on TARGET_QEMU_VIRT
++	help
++	  Select the hardware-specific environment and boot policy used by the
++	  SOVRA Rocket/CVA6 design on ZCU102.
++
++config SOVRA_EXTERNAL_FLASH
++	bool "SOVRA Rocket external SPI-NOR environment profile"
++	depends on SOVRA_ZCU102
++	help
++	  Use the SiFive SPI-NOR at 0x10030000 for redundant U-Boot
++	  environments at offsets 0x700000 and 0x780000. PS-QSPI remains the
++	  read-only boot artifact aperture.
++
+ config SPL_XIP
+ 	bool "Enable XIP mode for SPL"
+ 	help
+diff --git a/arch/riscv/cpu/start.S b/arch/riscv/cpu/start.S
+index 6cecadfac56..43eed9004d9 100644
+--- a/arch/riscv/cpu/start.S
++++ b/arch/riscv/cpu/start.S
+@@ -149,9 +149,13 @@ call_harts_early_init:
+ 	 * Pick hart to initialize global data and run U-Boot. The other harts
+ 	 * wait for initialization to complete.
+ 	 */
++#if CONFIG_IS_ENABLED(RISCV_SINGLE_HART_HANDOFF)
++	li	s2, 0
++#else
+ 	la	t0, hart_lottery
+ 	li	t1, 1
+ 	amoswap.w s2, t1, 0(t0)
++#endif
+ 	bnez	s2, wait_for_gd_init
+ #else
+ 	/*
+diff --git a/arch/riscv/dts/Makefile b/arch/riscv/dts/Makefile
+index be6c8a42272..f70fc1f51b5 100644
+--- a/arch/riscv/dts/Makefile
++++ b/arch/riscv/dts/Makefile
+@@ -2,7 +2,7 @@
+ 
+ dtb-$(CONFIG_TARGET_ANDES_AE350) += ae350_32.dtb ae350_64.dtb
+ dtb-$(CONFIG_TARGET_MICROCHIP_ICICLE) += mpfs-icicle-kit.dtb
+-dtb-$(CONFIG_TARGET_QEMU_VIRT) += qemu-virt32.dtb qemu-virt64.dtb
++dtb-$(CONFIG_TARGET_QEMU_VIRT) += qemu-virt32.dtb qemu-virt64.dtb rocket-external-flash-zcu102.dtb
+ dtb-$(CONFIG_TARGET_OPENPITON_RISCV64) += openpiton-riscv64.dtb
+ dtb-$(CONFIG_TARGET_SIFIVE_UNLEASHED) += hifive-unleashed-a00.dtb
+ dtb-$(CONFIG_TARGET_SIFIVE_UNMATCHED) += hifive-unmatched-a00.dtb
+@@ -13,7 +13,11 @@ include $(srctree)/scripts/Makefile.dts
+ 
+ targets += $(dtb-y)
+ 
++ifeq ($(CONFIG_SOVRA_ZCU102),y)
++DTC_FLAGS += -R 4
++else
+ DTC_FLAGS += -R 4 -p 0x1000
++endif
+ 
+ PHONY += dtbs
+ dtbs: $(addprefix $(obj)/, $(dtb-y))
+diff --git a/arch/riscv/dts/rocket-external-flash-zcu102.dts b/arch/riscv/dts/rocket-external-flash-zcu102.dts
+new file mode 100644
+index 00000000000..98601770df2
+--- /dev/null
++++ b/arch/riscv/dts/rocket-external-flash-zcu102.dts
+@@ -0,0 +1,158 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * Rocket external-SPI-NOR profile for rocket_externel_flash.bit.
++ *
++ * This is derived from rocker_external_flash/rocket_externel_flash.dts:
++ * two Rocket harts, 2 GiB at 0x80000000, UART 0x10020000 and the SiFive
++ * SPI controller at 0x10030000. PS QSPI is retained as the boot/artifact
++ * source; the SiFive SPI NOR is used only for redundant environments.
++ */
++/dts-v1/;
++
++#include "binman.dtsi"
++
++/ {
++	#address-cells = <2>;
++	#size-cells = <2>;
++	compatible = "sifive,rocket0", "ucb-bar,chipyard-dev";
++	model = "SOVRA Rocket ZCU102 external SPI NOR";
++
++	aliases {
++		serial0 = &uart0;
++		spi0 = &qspi;
++		spi1 = &external_spi;
++	};
++
++	chosen {
++		stdout-path = &uart0;
++		bootargs = "root=/dev/ram rw console=ttySIF0,115200 earlycon=sbi";
++	};
++
++	cpus {
++		#address-cells = <1>;
++		#size-cells = <0>;
++		timebase-frequency = <500000>;
++
++		cpu0: cpu@0 {
++			compatible = "sifive,rocket0", "riscv";
++			device_type = "cpu";
++			reg = <0>;
++			mmu-type = "riscv,sv39";
++			riscv,isa = "rv64imafdcbzicsr_zifencei_zihpm_zfh_zba_zbb_zbs_xrocket";
++			status = "okay";
++			cpu0_intc: interrupt-controller {
++				#interrupt-cells = <1>;
++				compatible = "riscv,cpu-intc";
++				interrupt-controller;
++			};
++		};
++
++		cpu1: cpu@1 {
++			compatible = "sifive,rocket0", "riscv";
++			device_type = "cpu";
++			reg = <1>;
++			mmu-type = "riscv,sv39";
++			riscv,isa = "rv64imafdcbzicsr_zifencei_zihpm_zfh_zba_zbb_zbs_xrocket";
++			status = "okay";
++			cpu1_intc: interrupt-controller {
++				#interrupt-cells = <1>;
++				compatible = "riscv,cpu-intc";
++				interrupt-controller;
++			};
++		};
++	};
++
++	memory@80000000 {
++		device_type = "memory";
++		reg = <0x0 0x80000000 0x0 0x80000000>;
++	};
++
++	/* Existing boot-artifact store: retain the old PS-QSPI contract. */
++	qspi_ref_clk: qspi-ref-clock {
++		#clock-cells = <0>;
++		clock-frequency = <300000000>;
++		clock-output-names = "qspi_ref_clk";
++		compatible = "fixed-clock";
++	};
++
++	qspi: spi@ff0f0000 {
++		compatible = "xlnx,zynqmp-qspi-1.0";
++		status = "okay";
++		clocks = <&qspi_ref_clk>;
++		clock-names = "ref_clk";
++		num-cs = <1>;
++		has-io-mode;
++		reg = <0x0 0xff0f0000 0x0 0x1000>,
++		      <0x0 0xc0000000 0x0 0x8000000>;
++		#address-cells = <1>;
++		#size-cells = <0>;
++
++		flash@0 {
++			compatible = "jedec,spi-nor";
++			reg = <0>;
++			spi-max-frequency = <30000000>;
++			spi-rx-bus-width = <4>;
++			spi-tx-bus-width = <4>;
++		};
++	};
++
++	soc {
++		#address-cells = <1>;
++		#size-cells = <1>;
++		compatible = "ucb-bar,chipyard-soc", "simple-bus";
++		ranges = <0x0 0x0 0x0 0x20000000>;
++
++		pbus_clock: pbus-clock {
++			#clock-cells = <0>;
++			clock-frequency = <50000000>;
++			clock-output-names = "pbus_clock";
++			compatible = "fixed-clock";
++		};
++
++		clint@2000000 {
++			compatible = "riscv,clint0";
++			interrupts-extended = <&cpu0_intc 3 &cpu0_intc 7
++					       &cpu1_intc 3 &cpu1_intc 7>;
++			reg = <0x02000000 0x00010000>;
++		};
++
++		plic: interrupt-controller@c000000 {
++			#interrupt-cells = <1>;
++			compatible = "riscv,plic0";
++			interrupt-controller;
++			interrupts-extended = <&cpu0_intc 11 &cpu0_intc 9
++					       &cpu1_intc 11 &cpu1_intc 9>;
++			reg = <0x0c000000 0x04000000>;
++			riscv,max-priority = <3>;
++			riscv,ndev = <2>;
++		};
++
++		uart0: serial@10020000 {
++			compatible = "sifive,uart0";
++			clocks = <&pbus_clock>;
++			clock-frequency = <50000000>;
++			current-speed = <115200>;
++			interrupt-parent = <&plic>;
++			interrupts = <1>;
++			reg = <0x10020000 0x1000>;
++		};
++
++		external_spi: spi@10030000 {
++			compatible = "sifive,spi0";
++			clocks = <&pbus_clock>;
++			interrupt-parent = <&plic>;
++			interrupts = <2>;
++			reg = <0x10030000 0x1000>;
++			#address-cells = <1>;
++			#size-cells = <0>;
++
++			flash@0 {
++				compatible = "jedec,spi-nor";
++				reg = <0>;
++				/* The supplied RTL DTS rates this peripheral at 10 MHz. */
++				spi-max-frequency = <10000000>;
++				/* CONFIG_ENV_SPI_BUS=1: only env A/B below 8 MiB. */
++			};
++		};
++	};
++};
+diff --git a/arch/riscv/lib/fdt_fixup.c b/arch/riscv/lib/fdt_fixup.c
+index c658e72bd39..6e1712d9bb1 100644
+--- a/arch/riscv/lib/fdt_fixup.c
++++ b/arch/riscv/lib/fdt_fixup.c
+@@ -56,6 +56,10 @@ int riscv_fdt_copy_resv_mem_node(const void *src, void *dst)
+ 
+ 	fdt_for_each_subnode(node, src, offset) {
+ 		name = fdt_get_name(src, node, NULL);
++		if (fdt_getprop(src, node, "u-boot,skip-os-reserved-memory", NULL)) {
++			log_debug("skip U-Boot-only reserved memory %s\n", name);
++			continue;
++		}
+ 
+ 		addr = fdtdec_get_addr_size_auto_parent(src, offset, node,
+ 							"reg", 0, &size,
+diff --git a/board/emulation/qemu-riscv/Makefile b/board/emulation/qemu-riscv/Makefile
+index 3f29b90a417..7372c3cffcf 100644
+--- a/board/emulation/qemu-riscv/Makefile
++++ b/board/emulation/qemu-riscv/Makefile
+@@ -3,3 +3,4 @@
+ # Copyright (C) 2018, Bin Meng <bmeng.cn@gmail.com>
+ 
+ obj-y	+= qemu-riscv.o
++obj-$(CONFIG_SOVRA_ZCU102) += boot_policy.o
+diff --git a/board/emulation/qemu-riscv/boot_policy.c b/board/emulation/qemu-riscv/boot_policy.c
+new file mode 100644
+index 00000000000..dde3818d562
+--- /dev/null
++++ b/board/emulation/qemu-riscv/boot_policy.c
+@@ -0,0 +1,140 @@
++// SPDX-License-Identifier: GPL-2.0+
++/* Ordered legacy distro targets with a per-attempt failure report. */
++#include <command.h>
++#include <env.h>
++#include <malloc.h>
++#include <mmc.h>
++#include <net.h>
++#include <vsprintf.h>
++#include <linux/ctype.h>
++#include <linux/list.h>
++
++struct boot_failure {
++	struct list_head list;
++	char *target;
++	char *reason;
++	int status;
++};
++
++/* Only preflight the built-in scripts; custom bootcmd_* remain authoritative. */
++static const char *target_preflight(const char *target, const char *cmd)
++{
++	const char *def;
++	struct mmc *mmc;
++
++	if (!strcmp(target, "mmc0")) {
++		def = env_get_default("bootcmd_mmc0");
++		if (!def || strcmp(cmd, def))
++			return NULL;
++		mmc = find_mmc_device(0);
++		if (!mmc)
++			return "MMC0 controller/device unavailable";
++		if (mmc_init(mmc))
++			return "MMC0 card initialization failed";
++	} else if (!strcmp(target, "dhcp")) {
++		char *buf = malloc(strlen(cmd) + 1);
++		int len;
++
++		if (!buf)
++			return "out of memory comparing DHCP policy";
++		len = env_get_default_into("bootcmd_dhcp", buf, strlen(cmd) + 1);
++		if (len > 0 && !strcmp(cmd, buf) && !eth_get_dev()) {
++			free(buf);
++			return "Ethernet interface unavailable";
++		}
++		free(buf);
++	}
++	return NULL;
++}
++
++static const char *returned_reason(const char *target)
++{
++	const char *reason = env_get("boot_errmsg");
++
++	if (reason && *reason)
++		return reason;
++	if (!strcmp(target, "mmc0"))
++		return "MMC scan returned without booting; "
++		       "check partition, filesystem, extlinux/script/EFI log";
++	if (!strcmp(target, "dhcp"))
++		return "network boot returned; check DHCP, TFTP and script/EFI log";
++	return "boot command returned without handing control to an OS";
++}
++
++static int do_sovra_boot_targets(struct cmd_tbl *cmdtp, int flag, int argc,
++				 char *const argv[])
++{
++	static bool scanning;
++	LIST_HEAD(failures);
++	struct boot_failure *failure, *next;
++	const char *configured = env_get("boot_targets"), *cmd, *reason;
++	char *targets, *cursor, *target, *p, *name;
++	bool valid;
++
++	if (scanning) {
++		env_set("boot_errmsg", "recursive distro boot is not allowed");
++		return CMD_RET_FAILURE;
++	}
++	if (!configured || !*configured) {
++		puts("[SOVRA BOOT] ALL FAILED: boot_targets is empty\n");
++		return CMD_RET_FAILURE;
++	}
++	targets = strdup(configured);
++	if (!targets)
++		return CMD_RET_FAILURE;
++	scanning = true;
++	cursor = targets;
++	while ((target = strsep(&cursor, " \t\r\n"))) {
++		if (!*target)
++			continue;
++		failure = calloc(1, sizeof(*failure));
++		name = malloc(strlen(target) + sizeof("bootcmd_"));
++		if (!failure || !name) {
++			free(failure);
++			free(name);
++			puts("[SOVRA BOOT] scan stopped: out of memory\n");
++			goto out;
++		}
++		failure->target = target;
++		list_add_tail(&failure->list, &failures);
++		sprintf(name, "bootcmd_%s", target);
++		valid = true;
++		for (p = target; *p; p++)
++			if (!isalnum((unsigned char)*p) && *p != '_')
++				valid = false;
++		printf("[SOVRA BOOT] Trying %s\n", target);
++		env_set("boot_errmsg", NULL);
++		cmd = valid ? env_get(name) : NULL;
++		reason = !valid ? "invalid target name" :
++			 !cmd || !*cmd ? "bootcmd_<target> is missing or empty" :
++			 target_preflight(target, cmd);
++		failure->status = CMD_RET_FAILURE;
++		if (!reason) {
++			failure->status = run_commandf("run %s", name);
++			/* A successful OS handoff never returns, even if rc is 0. */
++			reason = returned_reason(target);
++		}
++		failure->reason = strdup(reason);
++		free(name);
++		printf("[SOVRA BOOT] FAIL %s: %s (rc=%d)\n", target,
++		       failure->reason ?: "cannot allocate failure reason",
++		       failure->status);
++	}
++	puts("[SOVRA BOOT] ALL FAILED: no configured target booted\n");
++	list_for_each_entry(failure, &failures, list)
++		printf("  %s: %s (rc=%d)\n", failure->target,
++		       failure->reason ?: "cannot allocate failure reason",
++		       failure->status);
++out:
++	list_for_each_entry_safe(failure, next, &failures, list) {
++		list_del(&failure->list);
++		free(failure->reason);
++		free(failure);
++	}
++	free(targets);
++	scanning = false;
++	return CMD_RET_FAILURE;
++}
++
++U_BOOT_CMD(sovra_boot_targets, 1, 0, do_sovra_boot_targets,
++	   "try boot_targets in order and report each failure", "");
+diff --git a/board/emulation/qemu-riscv/qemu-riscv.c b/board/emulation/qemu-riscv/qemu-riscv.c
+index 181abbbf97d..098863944cc 100644
+--- a/board/emulation/qemu-riscv/qemu-riscv.c
++++ b/board/emulation/qemu-riscv/qemu-riscv.c
+@@ -31,17 +31,75 @@ int is_flash_available(void)
+ 
+ int board_init(void)
+ {
++#if IS_ENABLED(CONFIG_VIRTIO)
+ 	/*
+ 	 * Make sure virtio bus is enumerated so that peripherals
+ 	 * on the virtio bus can be discovered by their drivers
+ 	 */
+ 	virtio_init();
++#endif
+ 
+ 	return 0;
+ }
+ 
+ int board_late_init(void)
+ {
++#if IS_ENABLED(CONFIG_SOVRA_ZCU102)
++	/* initr_env() has already imported the saved environment, if valid. */
++	static char *const menu_vars[] = {
++		"bootmenu_0", "bootmenu_1", "bootmenu_2", "bootmenu_3",
++		"bootmenu_4", "menucmd",
++	};
++	static char *const policy_vars[] = {
++		"boot_targets", "bootcmd_qspi", "boot_distro", "distro_bootcmd",
++	};
++	static char *const current_script_vars[] = {
++		"boot_selected", "boot_net", "boot_eth", "update_firmware",
++		"boot_console",
++	};
++	static char *const feature_vars[] = {
++		"net_boot_file", "net_dtb", "net_rootfs", "update_addr",
++		"update_offset", "update_env_start", "update_spi_bus",
++		"update_spi_cs", "update_spi_hz",
++	};
++	const char *value;
++	int i;
++
++	value = env_get("bootcmd");
++	if (!value || !*value)
++		env_set("bootcmd", "run boot_selected");
++	value = env_get("bootmode");
++	if (!value || !*value)
++		env_set("bootmode", "distro_boot");
++
++	for (i = 0; i < ARRAY_SIZE(policy_vars); i++) {
++		value = env_get(policy_vars[i]);
++		if (!value || !*value)
++			env_set_default_vars(1, &policy_vars[i], 0);
++	}
++	env_set_default_vars(ARRAY_SIZE(current_script_vars),
++			     current_script_vars, 0);
++	for (i = 0; i < ARRAY_SIZE(feature_vars); i++) {
++		value = env_get(feature_vars[i]);
++		if (!value || !*value)
++			env_set_default_vars(1, &feature_vars[i], 0);
++	}
++
++	value = env_get("distro_bootcmd");
++	if (value && !strcmp(value,
++		"for target in ${boot_targets}; do run bootcmd_${target}; done"))
++		env_set("distro_bootcmd", "sovra_boot_targets");
++	value = env_get("boot_distro");
++	if (value && !strcmp(value,
++		"echo Legacy distro boot: ${boot_targets}; setenv autoload yes; "
++		"run distro_bootcmd; setenv autoload no"))
++		env_set_default_vars(1, &policy_vars[2], 0);
++
++	env_set("bootdelay", "3");
++	env_set_default_vars(ARRAY_SIZE(menu_vars), menu_vars, 0);
++	env_set("boot_standard", NULL);
++#endif
++
+ 	/* start usb so that usb keyboard can be used as input device */
+ 	if (CONFIG_IS_ENABLED(USB_KEYBOARD))
+ 		usb_init();
+diff --git a/boot/Kconfig b/boot/Kconfig
+index fbc49c5bca4..0cc992a402e 100644
+--- a/boot/Kconfig
++++ b/boot/Kconfig
+@@ -1366,6 +1366,12 @@ config AUTOBOOT_MENUKEY
+ 	  For example, 33 means "!" in ASCII, so pressing ! at boot would take
+ 	  this action.
+ 
++config AUTOBOOT_MENU_ON_ANY_KEY
++	bool "Run 'menucmd' when autoboot is stopped by any key"
++	help
++	  When the boot-delay countdown is interrupted by any key, run the
++	  commands in the environment variable 'menucmd'.
++
+ config AUTOBOOT_MENU_SHOW
+ 	bool "Show a menu on boot"
+ 	depends on CMD_BOOTMENU
+@@ -1382,6 +1388,13 @@ config BOOTMENU_DISABLE_UBOOT_CONSOLE
+ 	  If this option is enabled, user can not enter the U-Boot console from
+ 	  bootmenu. It increases the system security.
+ 
++config BOOTMENU_NO_BUILTIN_EXIT
++	bool "Do not append the built-in U-Boot console entry"
++	depends on CMD_BOOTMENU
++	help
++	  Enable this when the board supplies its own final U-Boot console entry
++	  through bootmenu_N. ESC still leaves the menu.
++
+ config BOOT_RETRY
+ 	bool "Boot retry feature"
+ 	help
+diff --git a/cmd/bootmenu.c b/cmd/bootmenu.c
+index 987b16889f8..1613f5ab084 100644
+--- a/cmd/bootmenu.c
++++ b/cmd/bootmenu.c
+@@ -361,8 +361,8 @@ static struct bootmenu_data *bootmenu_create(int delay)
+ 	}
+ #endif
+ 
+-	/* Add U-Boot console entry at the end */
+-	if (i <= MAX_COUNT - 1) {
++	/* Add U-Boot console entry unless the board supplies its own. */
++	if (!IS_ENABLED(CONFIG_BOOTMENU_NO_BUILTIN_EXIT) && i <= MAX_COUNT - 1) {
+ 		entry = malloc(sizeof(struct bootmenu_entry));
+ 		if (!entry)
+ 			goto cleanup;
+@@ -428,7 +428,10 @@ static void menu_display_statusline(struct menu *m)
+ 	printf(ANSI_CURSOR_POSITION, 1, 1);
+ 	puts(ANSI_CLEAR_LINE);
+ 	printf(ANSI_CURSOR_POSITION, 2, 3);
+-	puts("*** U-Boot Boot Menu ***");
++	if (IS_ENABLED(CONFIG_SOVRA_ZCU102))
++		puts("*** U-Boot Menu ***");
++	else
++		puts("*** U-Boot Boot Menu ***");
+ 	puts(ANSI_CLEAR_LINE_TO_END);
+ 	printf(ANSI_CURSOR_POSITION, 3, 1);
+ 	puts(ANSI_CLEAR_LINE);
+diff --git a/cmd/sf.c b/cmd/sf.c
+index 730996c02b7..33a57e677c5 100644
+--- a/cmd/sf.c
++++ b/cmd/sf.c
+@@ -576,8 +576,10 @@ static int do_spi_flash_test(int argc, char *const argv[])
+ 	return 0;
+ }
+ 
+-static int do_spi_flash(struct cmd_tbl *cmdtp, int flag, int argc,
+-			char *const argv[])
++static int do_spi_flash(struct cmd_tbl *cmdtp, 
++						int flag, 
++						int argc,
++						char *const argv[])
+ {
+ 	const char *cmd;
+ 	int ret;
+@@ -599,7 +601,8 @@ static int do_spi_flash(struct cmd_tbl *cmdtp, int flag, int argc,
+ 		return CMD_RET_FAILURE;
+ 	}
+ 
+-	if (strcmp(cmd, "read") == 0 || strcmp(cmd, "write") == 0 ||
++	if (strcmp(cmd, "read") == 0 || 
++		strcmp(cmd, "write") == 0 ||
+ 	    strcmp(cmd, "update") == 0)
+ 		ret = do_spi_flash_read_write(argc, argv);
+ 	else if (strcmp(cmd, "erase") == 0)
+diff --git a/common/autoboot.c b/common/autoboot.c
+index 5d331991c19..31fba0cd154 100644
+--- a/common/autoboot.c
++++ b/common/autoboot.c
+@@ -486,10 +486,14 @@ const char *bootdelay_process(void)
+ 
+ void autoboot_command(const char *s)
+ {
++	bool aborted = false;
++
+ 	debug("### main_loop: bootcmd=\"%s\"\n", s ? s : "<UNDEFINED>");
+ 
+-	if (s && (stored_bootdelay == -2 ||
+-		 (stored_bootdelay != -1 && !abortboot(stored_bootdelay)))) {
++	if (s && stored_bootdelay != -1 && stored_bootdelay != -2)
++		aborted = abortboot(stored_bootdelay);
++
++	if (s && stored_bootdelay != -1 && !aborted) {
+ 		bool lock;
+ 		int prev;
+ 
+@@ -510,4 +514,10 @@ void autoboot_command(const char *s)
+ 		if (s)
+ 			run_command_list(s, -1, 0);
+ 	}
++
++	if (IS_ENABLED(CONFIG_AUTOBOOT_MENU_ON_ANY_KEY) && aborted) {
++		s = env_get("menucmd");
++		if (s)
++			run_command_list(s, -1, 0);
++	}
+ }
+diff --git a/configs/sovra_rocket_external_flash_defconfig b/configs/sovra_rocket_external_flash_defconfig
+new file mode 100644
+index 00000000000..6f1a6b828db
+--- /dev/null
++++ b/configs/sovra_rocket_external_flash_defconfig
+@@ -0,0 +1,117 @@
++# Rocket ZCU102 architecture and execution mode
++CONFIG_RISCV=y
++CONFIG_TARGET_QEMU_VIRT=y
++CONFIG_ARCH_RV64I=y
++CONFIG_RISCV_SMODE=y
++CONFIG_RISCV_SINGLE_HART_HANDOFF=y
++CONFIG_SOVRA_ZCU102=y
++CONFIG_SOVRA_EXTERNAL_FLASH=y
++
++# DDR, stack, malloc and load addresses
++CONFIG_SYS_MALLOC_LEN=0x800000
++CONFIG_NR_DRAM_BANKS=1
++CONFIG_HAS_CUSTOM_SYS_INIT_SP_ADDR=y
++CONFIG_CUSTOM_SYS_INIT_SP_ADDR=0x80200000
++CONFIG_SYS_LOAD_ADDR=0x88000000
++CONFIG_SYS_BOOTM_LEN=0x4000000
++CONFIG_SYS_RELOC_GD_ENV_ADDR=y
++
++# Control device tree supplied with the U-Boot image
++CONFIG_DEFAULT_DEVICE_TREE="rocket-external-flash-zcu102"
++CONFIG_OF_SEPARATE=y
++# TARGET_QEMU_VIRT selects OF_BOARD/OF_OMIT_DTB through OF_HAS_PRIOR_STAGE.
++# This raw Rocket image appends its control DTB to u-boot.bin.
++# CONFIG_OF_BOARD is not set
++# CONFIG_OF_OMIT_DTB is not set
++# Rocket peripherals are discovered directly from the control DTB.
++# CONFIG_BOARD_INIT is not set
++CONFIG_BOARD_LATE_INIT=y
++
++# Redundant environment A/B in external SPI-NOR
++CONFIG_ENV_SIZE=0x20000
++CONFIG_ENV_IS_IN_SPI_FLASH=y
++CONFIG_SYS_REDUNDAND_ENVIRONMENT=y
++CONFIG_ENV_OFFSET=0x00700000
++CONFIG_ENV_OFFSET_REDUND=0x00780000
++CONFIG_ENV_SECT_SIZE=0x10000
++CONFIG_ENV_SPI_BUS=1
++CONFIG_ENV_SPI_CS=0
++CONFIG_ENV_SPI_MAX_HZ=25000000
++CONFIG_ENV_SPI_MODE=0
++CONFIG_CMD_SAVEENV=y
++
++# SPI controller, external NOR and firmware update commands
++CONFIG_CMD_SF=y
++CONFIG_SPI=y
++CONFIG_DM_SPI=y
++CONFIG_SPI_MEM=y
++CONFIG_SPI_SIFIVE=y
++CONFIG_SPI_FLASH=y
++CONFIG_DM_SPI_FLASH=y
++CONFIG_SPI_FLASH_SFDP_SUPPORT=y
++CONFIG_SPI_FLASH_WINBOND=y
++CONFIG_SPI_FLASH_MACRONIX=y
++CONFIG_SPI_FLASH_MICRON=y
++# CONFIG_ZYNQMP_GQSPI is not set
++CONFIG_CLK=y
++CONFIG_DM_MTD=y
++CONFIG_FLASH_SHOW_PROGRESS=0
++
++# FIT image, signature verification and Linux handoff
++CONFIG_FIT=y
++CONFIG_FIT_SIGNATURE=y
++CONFIG_FIT_VERBOSE=y
++CONFIG_RSA=y
++CONFIG_RSA_SOFTWARE_EXP=y
++CONFIG_SHA256=y
++CONFIG_CMD_BOOTM=y
++CONFIG_CMD_BOOTI=y
++
++# Boot policy, menu and environment command scripts
++CONFIG_DISTRO_DEFAULTS=y
++CONFIG_USE_PREBOOT=y
++CONFIG_PREBOOT="setenv fdt_addr ${fdtcontroladdr}; fdt addr ${fdtcontroladdr};"
++CONFIG_BOOTDELAY=3
++CONFIG_AUTOBOOT_MENU_ON_ANY_KEY=y
++CONFIG_USE_BOOTCOMMAND=y
++CONFIG_BOOTCOMMAND="run boot_selected"
++# CONFIG_BOOTSTD is not set
++# CONFIG_BOOTSTD_FULL is not set
++# CONFIG_BOOTSTD_DEFAULTS is not set
++CONFIG_CMD_BOOTMENU=y
++CONFIG_BOOTMENU_NO_BUILTIN_EXIT=y
++CONFIG_CMD_ITEST=y
++CONFIG_CMD_SETEXPR=y
++
++# Boot from eMMC
++# The command is enabled even though the current control DT has no MMC device.
++CONFIG_CMD_MMC=y
++CONFIG_MMC=y
++
++# Network Boot and TFTP firmware download
++# The commands are enabled even though the current control DT has no Ethernet device.
++CONFIG_NET=y
++CONFIG_NET_LEGACY=y
++CONFIG_CMD_NET=y
++CONFIG_CMD_DHCP=y
++CONFIG_CMD_TFTPBOOT=y
++CONFIG_NET_TFTP_VARS=y
++
++# Runtime information
++CONFIG_DISPLAY_CPUINFO=y
++CONFIG_DISPLAY_BOARDINFO=y
++
++# Hardware classes absent from the current Rocket bitstream/device tree
++# PS-QSPI keeps the boot image; the SiFive NOR is writable from U-Boot.
++# CONFIG_MTD_NOR_FLASH is not set
++# CONFIG_CFI_FLASH is not set
++# CONFIG_PCI is not set
++# CONFIG_AHCI is not set
++# CONFIG_SCSI is not set
++# CONFIG_NVME_PCI is not set
++# CONFIG_E1000 is not set
++# CONFIG_USB is not set
++# CONFIG_VIDEO is not set
++# CONFIG_VIRTIO_MMIO is not set
++# CONFIG_VIRTIO_PCI is not set
++# CONFIG_HTIF_CONSOLE is not set
+diff --git a/drivers/mtd/spi/sf-uclass.c b/drivers/mtd/spi/sf-uclass.c
+index 2da0cf0dcf9..07914dc6921 100644
+--- a/drivers/mtd/spi/sf-uclass.c
++++ b/drivers/mtd/spi/sf-uclass.c
+@@ -71,8 +71,9 @@ struct spi_flash *spi_flash_probe(unsigned int busnum, unsigned int cs,
+ 	return dev_get_uclass_priv(slave->dev);
+ }
+ 
+-int spi_flash_probe_bus_cs(unsigned int busnum, unsigned int cs,
+-			   struct udevice **devp)
++int spi_flash_probe_bus_cs(	unsigned int busnum, 
++							unsigned int cs,
++			   				struct udevice **devp)
+ {
+ 	struct spi_slave *slave;
+ 	struct udevice *bus;
+diff --git a/env/common.c b/env/common.c
+index eb1a9137953..6d9738dadd3 100644
+--- a/env/common.c
++++ b/env/common.c
+@@ -254,6 +254,11 @@ char *env_get_default(const char *name)
+ 	return NULL;
+ }
+ 
++int env_get_default_into(const char *name, char *buf, unsigned int len)
++{
++	return env_get_from_linear(default_environment, name, buf, len);
++}
++
+ void env_set_default(const char *s, int flags)
+ {
+ 	if (s) {
+diff --git a/env/sf.c b/env/sf.c
+index a425ecc11c8..b86088022e6 100644
+--- a/env/sf.c
++++ b/env/sf.c
+@@ -49,7 +49,7 @@ static int setup_flash_device(struct spi_flash **env_flash)
+ 	ret = spi_flash_probe_bus_cs(CONFIG_ENV_SPI_BUS, CONFIG_ENV_SPI_CS,
+ 				     &new);
+ 	if (ret) {
+-		env_set_default("spi_flash_probe_bus_cs() failed", 0);
++		printf("SPI environment probe failed (%d)\n", ret);
+ 		return ret;
+ 	}
+ 
+@@ -58,7 +58,7 @@ static int setup_flash_device(struct spi_flash **env_flash)
+ 	*env_flash = spi_flash_probe(CONFIG_ENV_SPI_BUS, CONFIG_ENV_SPI_CS,
+ 				     CONFIG_ENV_SPI_MAX_HZ, CONFIG_ENV_SPI_MODE);
+ 	if (!*env_flash) {
+-		env_set_default("spi_flash_probe() failed", 0);
++		puts("SPI environment probe failed\n");
+ 		return -EIO;
+ 	}
+ #endif
+@@ -69,6 +69,7 @@ static int setup_flash_device(struct spi_flash **env_flash)
+ static int env_sf_save(void)
+ {
+ 	env_t	env_new;
++	env_t	*readback = NULL;
+ 	char	*saved_buffer = NULL, flag = ENV_REDUND_OBSOLETE;
+ 	u32	saved_size = 0, saved_offset = 0, sector;
+ 	u32	sect_size = CONFIG_ENV_SECT_SIZE;
+@@ -84,7 +85,14 @@ static int env_sf_save(void)
+ 
+ 	ret = env_export(&env_new);
+ 	if (ret)
+-		return -EIO;
++		goto done;
++
++	/* Allocate before erasing so an allocation failure preserves both slots. */
++	readback = memalign(ARCH_DMA_MINALIGN, CONFIG_ENV_SIZE);
++	if (!readback) {
++		ret = -ENOMEM;
++		goto done;
++	}
+ 	env_new.flags	= ENV_REDUND_ACTIVE;
+ 
+ 	if (gd->env_valid == ENV_VALID) {
+@@ -132,6 +140,19 @@ static int env_sf_save(void)
+ 			goto done;
+ 	}
+ 
++	/* Verify the new slot before marking the previous slot obsolete. */
++	ret = spi_flash_read(env_flash, env_new_offset, CONFIG_ENV_SIZE, readback);
++	if (ret)
++		goto done;
++	if (crc32(0, readback->data, ENV_SIZE) != readback->crc ||
++	    memcmp(readback, &env_new, CONFIG_ENV_SIZE)) {
++		puts("Environment readback/CRC failed; previous copy retained\n");
++		ret = -EIO;
++		goto done;
++	}
++	printf("Environment at 0x%08lx verified (CRC + readback)\n",
++	       env_new_offset);
++
+ 	ret = spi_flash_write(env_flash, env_offset + offsetof(env_t, flags),
+ 				sizeof(env_new.flags), &flag);
+ 	if (ret)
+@@ -145,6 +166,7 @@ static int env_sf_save(void)
+ 
+ done:
+ 	spi_flash_free(env_flash);
++	free(readback);
+ 
+ 	if (saved_buffer)
+ 		free(saved_buffer);
+@@ -170,16 +192,31 @@ static int env_sf_load(void)
+ 	}
+ 
+ 	ret = setup_flash_device(&env_flash);
+-	if (ret)
++	if (ret) {
++		env_set_default("SPI environment unavailable", 0);
+ 		goto out;
++	}
+ 
+ 	read1_fail = spi_flash_read(env_flash, CONFIG_ENV_OFFSET,
+ 				    CONFIG_ENV_SIZE, tmp_env1);
+ 	read2_fail = spi_flash_read(env_flash, CONFIG_ENV_OFFSET_REDUND,
+ 				    CONFIG_ENV_SIZE, tmp_env2);
+ 
++	if (IS_ENABLED(CONFIG_SOVRA_ZCU102)) {
++		printf("[SOVRA ENV] A: %s, B: %s\n",
++		       read1_fail ? "read failed" :
++		       crc32(0, tmp_env1->data, ENV_SIZE) == tmp_env1->crc ?
++		       "CRC valid" : "CRC invalid",
++		       read2_fail ? "read failed" :
++		       crc32(0, tmp_env2->data, ENV_SIZE) == tmp_env2->crc ?
++		       "CRC valid" : "CRC invalid");
++	}
++
+ 	ret = env_import_redund((char *)tmp_env1, read1_fail, (char *)tmp_env2,
+ 				read2_fail, H_EXTERNAL);
++	if (IS_ENABLED(CONFIG_SOVRA_ZCU102))
++		printf("[SOVRA ENV] Selected: %s\n", ret ? "built-in defaults" :
++		       gd->env_valid == ENV_VALID ? "A" : "B");
+ 
+ 	spi_flash_free(env_flash);
+ out:
+diff --git a/include/config_distro_bootcmd.h b/include/config_distro_bootcmd.h
+index 2a136b96a6d..0f0a04909b5 100644
+--- a/include/config_distro_bootcmd.h
++++ b/include/config_distro_bootcmd.h
+@@ -478,6 +478,13 @@
+ 
+ #define BOOTENV_DEV(devtypeu, devtypel, instance, ...) \
+ 	BOOTENV_DEV_##devtypeu(devtypeu, devtypel, instance, ## __VA_ARGS__)
++
++/* Boards may replace iteration while retaining the legacy target scripts. */
++#ifndef BOOTENV_RUN_TARGETS
++#define BOOTENV_RUN_TARGETS \
++	"for target in ${boot_targets}; do run bootcmd_${target}; done"
++#endif
++
+ #define BOOTENV \
+ 	BOOTENV_SHARED_HOST \
+ 	BOOTENV_SHARED_MMC \
+@@ -559,8 +566,6 @@
+ 		BOOTENV_SET_IDE_NEED_INIT                                 \
+ 		BOOTENV_SET_VIRTIO_NEED_INIT                              \
+ 		BOOTENV_SET_EXTENSION_NEED_INIT                           \
+-		"for target in ${boot_targets}; do "                      \
+-			"run bootcmd_${target}; "                         \
+-		"done\0"
++		BOOTENV_RUN_TARGETS "\0"
+ 
+ #endif  /* _CONFIG_CMD_DISTRO_BOOTCMD_H */
+diff --git a/include/configs/qemu-riscv.h b/include/configs/qemu-riscv.h
+index 584559cfa32..93217f73bbc 100644
+--- a/include/configs/qemu-riscv.h
++++ b/include/configs/qemu-riscv.h
+@@ -17,28 +17,219 @@
+ 
+ /* Environment options */
+ 
++#ifdef CONFIG_SOVRA_ZCU102
++#define CFG_STD_DEVICES_SETTINGS	"stdin=serial\0" \
++					"stdout=serial\0" \
++					"stderr=serial\0"
++
++/* Legacy distro discovery; actual access still requires board drivers/DT. */
++#define BOOT_TARGET_DEVICES(func) \
++	func(MMC, mmc, 0) \
++	func(DHCP, dhcp, na) \
++	func(SOVRA_QSPI, qspi, na)
++
++#define BOOTENV_DEV_SOVRA_QSPI(devtypeu, devtypel, instance) \
++	"bootcmd_qspi=run boot_qspi\0"
++#define BOOTENV_DEV_NAME_SOVRA_QSPI(devtypeu, devtypel, instance) "qspi "
++#define BOOTENV_RUN_TARGETS "sovra_boot_targets"
++
++/* RAM layout shared with the Sovra harness JTAG memory map. */
++#define SOVRA_MEM_ENV \
++	"kernel_addr_r=0x81000000\0" \
++	"fdt_addr_r=0x82000000\0" \
++	"ramdisk_addr_r=0x84000000\0"
++
++/*
++ * Boot-source menu. bootcmd dispatches bootmode after CONFIG_BOOTDELAY;
++ * any key during the countdown runs menucmd (AUTOBOOT_MENU_ON_ANY_KEY).
++ *
++ * Shared helpers use chk_dtb/chk_kernel/chk_rootfs as the addresses to
++ * validate and set boot_errmsg on failure. rootfs_size is taken from the
++ * per-source *_rootfs_size variable, else from /chosen linux,initrd-{start,end}
++ * in the Linux DTB. All messages go to the console (UART).
++ */
++#define SOVRA_BOOT_ENV \
++	"bootmenu_0=Boot từ QSPI=run boot_qspi\0" \
++	"bootmenu_1=Boot từ eMMC=run boot_emmc\0" \
++	"bootmenu_2=Network Boot=run boot_net\0" \
++	"bootmenu_3=Update Firmware=run update_firmware\0" \
++	"bootmenu_4=U-Boot console=run boot_console\0" \
++	"bootmode=distro_boot\0" \
++	"boot_selected=if test -z \"${bootmode}\" || " \
++		"test \"${bootmode}\" = distro_boot; then run boot_distro; " \
++		"elif test \"${bootmode}\" = qspi; then run boot_qspi; " \
++		"elif test \"${bootmode}\" = emmc; then run boot_emmc; " \
++		"elif test \"${bootmode}\" = ethernet || " \
++		"test \"${bootmode}\" = network; then run boot_net; " \
++		"else echo Invalid bootmode: ${bootmode}; false; fi\0" \
++	"boot_distro=echo Legacy distro boot: ${boot_targets}; " \
++		"setenv autoload yes; if run distro_bootcmd; then " \
++		"setenv autoload no; true; else setenv autoload no; false; fi\0" \
++	"menucmd=bootmenu -1\0" \
++	"autoload=no\0" \
++	"qspi_dtb_addr=0xc0500000\0" \
++	"qspi_kernel_addr=0xc0600000\0" \
++	"qspi_rootfs_addr=0xc1a00000\0" \
++	"emmc_dev=0\0" \
++	"emmc_part=1\0" \
++	"emmc_dtb=dtb.dtb\0" \
++	"emmc_kernel=Image\0" \
++	"emmc_rootfs=rootfs.cpio.gz\0" \
++	"net_boot_file=os.itb\0" \
++	"net_dtb=dtb.dtb\0" \
++	"net_rootfs=rootfs.cpio.gz\0" \
++	"update_addr=0x88000000\0" \
++	"update_offset=0x00000000\0" \
++	"update_env_start=0x00700000\0" \
++	"update_erase_size=0x00001000\0" \
++	"update_spi_bus=1\0" \
++	"update_spi_cs=0\0" \
++	"update_spi_hz=10000000\0" \
++	"boot_console=echo \"[SOVRA BOOT] Exit to U-Boot console. " \
++		"Type bootmenu to reopen the boot menu.\"\0" \
++	"boot_fail=echo \"[SOVRA BOOT] ERROR: ${boot_src} boot failed: " \
++		"${boot_errmsg}\"; false\0" \
++	"check_dtb=if fdt addr -q ${chk_dtb}; then true; else " \
++		"setenv boot_errmsg \"no valid device tree at ${chk_dtb}\"; " \
++		"false; fi\0" \
++	"check_kernel=setexpr chk_tmp ${chk_kernel} + 0x38; " \
++		"if itest.l *${chk_tmp} == 0x05435352; then true; else " \
++		"setenv boot_errmsg \"no RISC-V Linux Image at ${chk_kernel}\"; " \
++		"false; fi\0" \
++	"check_rootfs=if itest.w *${chk_rootfs} == 0x8b1f; then true; else " \
++		"setenv boot_errmsg \"no gzip initramfs at ${chk_rootfs}\"; " \
++		"false; fi\0" \
++	"get_rootfs_size=if test -n \"${rootfs_size}\"; then true; " \
++		"elif fdt addr -q ${chk_dtb} && " \
++		"fdt get value chk_rs /chosen linux,initrd-start 1 && " \
++		"fdt get value chk_re /chosen linux,initrd-end 1; then " \
++		"setexpr rootfs_size ${chk_re} - ${chk_rs}; else " \
++		"setenv boot_errmsg \"rootfs size unknown: set " \
++		"${boot_src_lc}_rootfs_size or put linux,initrd-start/end " \
++		"in /chosen of the Linux DTB\"; false; fi\0" \
++	"boot_linux=echo \"[SOVRA BOOT] booti kernel=${kernel_addr_r} " \
++		"initrd=${ramdisk_addr_r}:${rootfs_size} fdt=${fdt_addr_r}\"; " \
++		"booti ${kernel_addr_r} ${ramdisk_addr_r}:${rootfs_size} " \
++		"${fdt_addr_r}; setenv boot_errmsg \"booti returned\"; false\0" \
++	"boot_qspi=setenv boot_src QSPI; setenv boot_src_lc qspi; " \
++		"setenv rootfs_size ${qspi_rootfs_size}; " \
++		"setenv chk_dtb ${qspi_dtb_addr}; " \
++		"setenv chk_kernel ${qspi_kernel_addr}; " \
++		"setenv chk_rootfs ${qspi_rootfs_addr}; " \
++		"echo \"[SOVRA BOOT] Boot source: QSPI (dtb ${qspi_dtb_addr}, " \
++		"kernel ${qspi_kernel_addr}, rootfs ${qspi_rootfs_addr})\"; " \
++		"if run check_dtb && run check_kernel && run check_rootfs && " \
++		"run get_rootfs_size; then " \
++		"setenv boot_errmsg \"QSPI image copy to DDR failed\"; " \
++		"if fdt header get chk_tmp totalsize && " \
++		"cp.b ${qspi_dtb_addr} ${fdt_addr_r} ${chk_tmp} && " \
++		"setexpr chk_tmp ${qspi_kernel_addr} + 0x10 && " \
++		"setexpr.l chk_tmp *${chk_tmp} && " \
++		"cp.b ${qspi_kernel_addr} ${kernel_addr_r} ${chk_tmp} && " \
++		"cp.b ${qspi_rootfs_addr} ${ramdisk_addr_r} ${rootfs_size}; then " \
++		"run boot_linux; fi; fi; run boot_fail\0" \
++	"boot_emmc=setenv boot_src eMMC; setenv boot_src_lc emmc; " \
++		"echo \"[SOVRA BOOT] Boot source: eMMC (mmc ${emmc_dev}:${emmc_part})\"; " \
++		"if mmc dev ${emmc_dev}; then " \
++		"if load mmc ${emmc_dev}:${emmc_part} ${fdt_addr_r} ${emmc_dtb} && " \
++		"load mmc ${emmc_dev}:${emmc_part} ${kernel_addr_r} ${emmc_kernel} && " \
++		"load mmc ${emmc_dev}:${emmc_part} ${ramdisk_addr_r} ${emmc_rootfs}; then " \
++		"setenv rootfs_size ${filesize}; run boot_ram_images; else " \
++		"setenv boot_errmsg \"cannot load ${emmc_dtb}, ${emmc_kernel}, " \
++		"${emmc_rootfs} from mmc ${emmc_dev}:${emmc_part}\"; fi; else " \
++		"setenv boot_errmsg \"eMMC device ${emmc_dev} not found " \
++		"(no MMC controller in the device tree or card not detected)\"; fi; " \
++		"run boot_fail\0" \
++	"boot_net=setenv boot_src Network; setenv boot_src_lc net; " \
++		"setenv boot_errmsg; " \
++		"setenv autoload no; " \
++		"echo \"[SOVRA BOOT] Network Boot (DHCP + TFTP): ${net_boot_file}\"; " \
++		"if dhcp; then " \
++		"if test -n \"${net_serverip}\"; then setenv serverip ${net_serverip}; fi; " \
++		"echo \"[SOVRA BOOT] TFTP server ${serverip}, ip ${ipaddr}\"; " \
++		"if tftpboot ${kernel_addr_r} ${net_boot_file}; then " \
++		"if itest.l *${kernel_addr_r} == 0xedfe0dd0; then " \
++		"echo \"[SOVRA BOOT] FIT detected; bootm ${kernel_addr_r}${net_fit_config}\"; " \
++		"bootm ${kernel_addr_r}${net_fit_config}; " \
++		"setenv boot_errmsg \"bootm returned after FIT validation/boot\"; " \
++		"else setexpr chk_tmp ${kernel_addr_r} + 0x38; " \
++		"if itest.l *${chk_tmp} == 0x05435352; then " \
++		"echo \"[SOVRA BOOT] raw RISC-V Image detected; loading DTB and initramfs\"; " \
++		"if tftpboot ${fdt_addr_r} ${net_dtb} && " \
++		"tftpboot ${ramdisk_addr_r} ${net_rootfs}; then " \
++		"setenv rootfs_size ${filesize}; run boot_ram_images; else " \
++		"setenv boot_errmsg \"TFTP failed for ${net_dtb} or ${net_rootfs}\"; fi; " \
++		"else setenv boot_errmsg \"${net_boot_file} is neither FIT nor RISC-V Image\"; fi; fi; " \
++		"else setenv boot_errmsg \"TFTP download of ${net_boot_file} failed\"; fi; " \
++		"else setenv boot_errmsg \"no Ethernet interface found or DHCP failed\"; fi; " \
++		"setenv autoload no; run boot_fail\0" \
++	"boot_eth=run boot_net\0" \
++	"update_firmware=setenv boot_src \"Firmware update\"; " \
++		"setenv boot_errmsg; setenv autoload no; " \
++		"if test -z \"${update_file}\"; then " \
++		"setenv boot_errmsg \"set update_file and optional update_offset first\"; " \
++		"else echo \"[SOVRA UPDATE] External NOR only: ${update_file} -> ${update_offset}\"; " \
++		"if dhcp; then " \
++		"if test -n \"${update_serverip}\"; then setenv serverip ${update_serverip}; fi; " \
++		"if tftpboot ${update_addr} ${update_file}; then " \
++		"setexpr update_align ${update_offset} % 0x1000; " \
++		"setexpr update_erase_size ${filesize} + 0xfff; " \
++		"setexpr update_erase_size ${update_erase_size} / 0x1000; " \
++		"setexpr update_erase_size ${update_erase_size} * 0x1000; " \
++		"setexpr update_end ${update_offset} + ${update_erase_size}; " \
++		"if itest ${update_align} == 0 && itest ${filesize} > 0 && " \
++		"itest ${update_offset} < ${update_env_start} && " \
++		"itest ${update_end} > ${update_offset} && " \
++		"itest ${update_end} <= ${update_env_start}; then " \
++		"if sf probe ${update_spi_bus}:${update_spi_cs} ${update_spi_hz} 0 && " \
++		"sf erase ${update_offset} +${filesize} && " \
++		"sf write ${update_addr} ${update_offset} ${filesize}; then " \
++		"echo \"[SOVRA UPDATE] PASS: wrote ${filesize} bytes; ENV A/B preserved\"; " \
++		"true; else setenv boot_errmsg \"SPI probe/erase/write failed\"; fi; " \
++		"else setenv boot_errmsg \"invalid range: offset must be 4-KiB aligned and end before 0x700000\"; fi; " \
++		"else setenv boot_errmsg \"TFTP download of ${update_file} failed\"; fi; " \
++		"else setenv boot_errmsg \"no Ethernet interface found or DHCP failed\"; fi; fi; " \
++		"setenv autoload no; if test -n \"${boot_errmsg}\"; then " \
++		"run boot_fail; else true; fi\0" \
++	"boot_jtag=setenv boot_src JTAG; setenv boot_src_lc jtag; " \
++		"setenv rootfs_size ${jtag_rootfs_size}; " \
++		"echo \"[SOVRA BOOT] Boot source: JTAG (images preloaded in RAM: " \
++		"dtb ${fdt_addr_r}, kernel ${kernel_addr_r}, rootfs ${ramdisk_addr_r})\"; " \
++		"run boot_ram_images; run boot_fail\0" \
++	"boot_ram_images=setenv chk_dtb ${fdt_addr_r}; " \
++		"setenv chk_kernel ${kernel_addr_r}; " \
++		"setenv chk_rootfs ${ramdisk_addr_r}; " \
++		"if run check_dtb && run check_kernel && run check_rootfs && " \
++		"run get_rootfs_size; then run boot_linux; fi; false\0"
++#else
++#define SOVRA_MEM_ENV \
++	"kernel_addr_r=0x84000000\0" \
++	"fdt_addr_r=0x8c000000\0" \
++	"ramdisk_addr_r=0x8c300000\0"
++#define SOVRA_BOOT_ENV
+ #define CFG_STD_DEVICES_SETTINGS	"stdin=serial,usbkbd\0" \
+ 					"stdout=serial,vidconsole\0" \
+ 					"stderr=serial,vidconsole\0"
+ 
+ #define BOOT_TARGET_DEVICES(func) \
++	func(NVME, nvme, 0) \
+ 	func(VIRTIO, virtio, 0) \
++	func(VIRTIO, virtio, 1) \
+ 	func(SCSI, scsi, 0) \
+ 	func(DHCP, dhcp, na)
++#endif
+ 
+ #include <config_distro_bootcmd.h>
+ 
+ #define CFG_EXTRA_ENV_SETTINGS \
+ 	CFG_STD_DEVICES_SETTINGS \
+-	"fdt_high=0xffffffffffffffff\0" \
+ 	"initrd_high=0xffffffffffffffff\0" \
+-	"kernel_addr_r=0x84000000\0" \
++	SOVRA_MEM_ENV \
+ 	"kernel_comp_addr_r=0x88000000\0" \
+ 	"kernel_comp_size=0x4000000\0" \
+-	"fdt_addr_r=0x8c000000\0" \
+ 	"scriptaddr=0x8c100000\0" \
+ 	"pxefile_addr_r=0x8c200000\0" \
+-	"ramdisk_addr_r=0x8c300000\0" \
++	SOVRA_BOOT_ENV \
+ 	BOOTENV
+ 
+ #endif /* __CONFIG_H */
+diff --git a/include/env.h b/include/env.h
+index 430c4fa94a4..c5821f2bfad 100644
+--- a/include/env.h
++++ b/include/env.h
+@@ -348,6 +348,16 @@ int env_import_redund(const char *buf1, int buf1_read_fail,
+  */
+ char *env_get_default(const char *name);
+ 
++/**
++ * env_get_default_into() - Copy a default environment value into a buffer
++ *
++ * @name: Variable to look up
++ * @buf: Destination buffer
++ * @len: Destination-buffer size
++ * Return: value length excluding the terminating NUL, or -1 if not found
++ */
++int env_get_default_into(const char *name, char *buf, unsigned int len);
++
+ /* [re]set to the default environment */
+ void env_set_default(const char *s, int flags);
+ 
+diff --git a/scripts/of_allowlist.txt b/scripts/of_allowlist.txt
+index e82cf557bb2..3a4b5d6cce6 100644
+--- a/scripts/of_allowlist.txt
++++ b/scripts/of_allowlist.txt
+@@ -1 +1,2 @@
+ # List of boards which are permitted to use OF_HAS_PRIOR_STAGE without OF_BOARD
++qemu-riscv

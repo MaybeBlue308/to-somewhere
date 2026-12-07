@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "inputs": {
+    "fw_jump": {
+      "path": "/workspaces-ssd/khoand30/working/cva6_uboot/rocket_external_flash/artifact/fw_jump.bin",
+      "flash_offset": "0x100000",
+      "load_address": "0x80000000",
+      "size": "0x42bc8",
+      "crc32": "0x8b5697ec"
+    },
+    "uboot": {
+      "path": "/workspaces-ssd/khoand30/working/cva6_uboot/rocket_external_flash/artifact/u-boot.bin",
+      "flash_offset": "0x300000",
+      "load_address": "0x80200000",
+      "size": "0x7d030",
+      "crc32": "0x75cffc95"
+    }
+  }
+}

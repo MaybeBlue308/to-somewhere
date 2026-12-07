@@ -1,0 +1,532 @@
+{
+  "artifact_dir": "/data/workspaces/khoand30/workspace/cva6_uboot/rocket_external_flash/artifact",
+  "artifacts": {
+    "bitstream.bit": {
+      "mtime": "2026-10-07T10:00:41.439806+00:00",
+      "resolved_path": "/data/workspaces/khoand30/workspace/cva6_uboot/rocket_external_flash/artifact/bitstream.bit",
+      "sha256": "54a1334d5be4f423c9c40bc7884c1b2f882b0dec1709141dbc4235dab1b73cf5",
+      "size": 26510899,
+      "crc32": "0x9ce3a4ae"
+    },
+    "dtb.dtb": {
+      "dtb": {
+        "bootargs": "root=/dev/ram rw console=ttySIF0,115200 earlycon=sbi",
+        "cpu_node_count": 2,
+        "linux_initrd_end": "0x855af6e2",
+        "linux_initrd_size": 22738658,
+        "linux_initrd_start": "0x84000000"
+      },
+      "load_addr": "0x82000000",
+      "load_end": "0x82001176",
+      "memmap_key": "dtb",
+      "mtime": "2026-10-13T07:47:19.913520+00:00",
+      "resolved_path": "/ssd3/workspaces-ssd/khoand30/working/cva6_uboot/rocket_external_flash/artifact/dtb.dtb",
+      "sha256": "54505372eb44f601949954f7c40c5abd4e36229f0cf0c40cd75b69ac17bfaf9c",
+      "size": 3785,
+      "crc32": "0xf4564750"
+    },
+    "fw_jump.bin": {
+      "embedded_dtbs": [
+        {
+          "bootargs": "root=/dev/ram rw console=ttySIF0,115200 earlycon=sbi",
+          "cpu_node_count": 2,
+          "linux_initrd_end": "0x855af6e2",
+          "linux_initrd_size": 22738658,
+          "linux_initrd_start": "0x84000000",
+          "offset": "0x20000",
+          "total_size": 4567
+        }
+      ],
+      "load_addr": "0x80000000",
+      "load_end": "0x80042bc8",
+      "memmap_key": "fw_jump",
+      "mtime": "2026-10-12T02:06:04.212344+00:00",
+      "resolved_path": "/ssd3/workspaces-ssd/khoand30/working/cva6_uboot/rocket_external_flash/artifact/fw_jump.bin",
+      "sha256": "62337b056b5452950baa2a0416c2a841403589b03a85ee885b33774adb242b32",
+      "size": 273352,
+      "crc32": "0x8b5697ec"
+    },
+    "kernel.bin": {
+      "mtime": "2026-10-12T02:07:15.615309+00:00",
+      "resolved_path": "/ssd3/workspaces-ssd/khoand30/working/cva6_uboot/rocket_external_flash/artifact/kernel.bin",
+      "sha256": "68c00c6e5f070dbc439deec4ada198b74c9628cadfd80f82460611b3aecf3d5b",
+      "size": 15440896,
+      "crc32": "0xa18b9660",
+      "linux_version": "Linux version 6.6.0 (oe-user@oe-host) (riscv64-poky-linux-gcc (GCC) 13.4.0, GNU ld (GNU Binutils) 2.42.0.20240723) #1 SMP Mon Oct 30 02:31:08 UTC 2023",
+      "load_addr": "0x81000000",
+      "load_end": "0x81eb9c00",
+      "memmap_key": "kernel"
+    },
+    "program-qspi.sh": {
+      "mtime": "2026-10-05T11:37:52.612753+00:00",
+      "resolved_path": "/data/workspaces/khoand30/workspace/cva6_uboot/rocket_external_flash/artifact/program-qspi.sh",
+      "sha256": "14954a41cd0b2769f80a9fe8fda4b01c2eeee10dc83283bd7a39b7b2b750f598",
+      "size": 14002,
+      "crc32": "0x616f011a"
+    },
+    "qspi-flash.bin": {
+      "mtime": "2026-10-08T03:35:00.582228+00:00",
+      "resolved_path": "/data/workspaces/khoand30/workspace/cva6_uboot/rocket_external_flash/artifact/qspi-flash.bin",
+      "sha256": "c8a4e79677ee1bbb12e1dadad3e1d7ce110d7df32bcd3afebda32cfc27c486da",
+      "size": 67108864,
+      "crc32": "0x0d6e4e45"
+    },
+    "qspi-layout.json": {
+      "mtime": "2026-10-30T02:55:24.861588+00:00",
+      "resolved_path": "/ssd3/workspaces-ssd/khoand30/working/guideline/artifact/qspi-layout.json",
+      "sha256": "f93fcac28fc8c712731de693d85411692a931f670195ed8385dafbb93fb14188",
+      "size": 3259,
+      "crc32": "0x0d0d7f22"
+    },
+    "qspi-programmer-fsbl.elf": {
+      "mtime": "2026-10-05T11:23:05.801047+00:00",
+      "resolved_path": "/data/workspaces/khoand30/workspace/cva6_uboot/rocket_external_flash/artifact/qspi-programmer-fsbl.elf",
+      "sha256": "9fea86f1798fb6286d932dab6afcb972854033f1c8e061d0cc801c9c7ad68167",
+      "size": 586280,
+      "crc32": "0x066a0f81"
+    },
+    "riscv-fsbl.bin": {
+      "mtime": "2026-10-19T01:14:12.340425+00:00",
+      "resolved_path": "/ssd3/workspaces-ssd/khoand30/working/cva6_uboot/rocket_external_flash/artifact/riscv-fsbl.bin",
+      "sha256": "328784b0bec8a51482b997692cc645a9e8ef2d580f06f63e373dcf3b714103a1",
+      "size": 1236,
+      "crc32": "0x00f5a50b"
+    },
+    "riscv-fsbl.elf": {
+      "mtime": "2026-10-19T01:14:12.303454+00:00",
+      "resolved_path": "/ssd3/workspaces-ssd/khoand30/working/cva6_uboot/rocket_external_flash/artifact/riscv-fsbl.elf",
+      "sha256": "0174ba990d408dcd54525564e3b1f4449db299e4dc83ac352326191e5d3163b1",
+      "size": 6880,
+      "crc32": "0xb871f0d0"
+    },
+    "rootfs.bin": {
+      "mtime": "2026-10-05T11:23:06.060057+00:00",
+      "resolved_path": "/ssd3/workspaces-ssd/khoand30/working/cva6_uboot/rocket_external_flash/artifact/rootfs.bin",
+      "sha256": "912297bb791b342d36a9d9a0876bbb73c156c4d887db53fcf455cd666b3671f4",
+      "size": 22738658,
+      "crc32": "0x7d307da6",
+      "load_addr": "0x84000000",
+      "load_end": "0x855af6e2",
+      "memmap_key": "rootfs"
+    },
+    "u-boot.bin": {
+      "load_addr": "0x80200000",
+      "load_end": "0x80287cb6",
+      "memmap_key": "uboot",
+      "mtime": "2026-10-19T01:14:11.997296+00:00",
+      "resolved_path": "/ssd3/workspaces-ssd/khoand30/working/cva6_uboot/rocket_external_flash/artifact/u-boot.bin",
+      "sha256": "1a22de98900b6a6d8e3c5607b06246e5a18bdda6e5cf0c9a4baa06935ccd0fa5",
+      "size": 512048,
+      "crc32": "0x75cffc95"
+    },
+    "zynqmp_fsbl.elf": {
+      "mtime": "2026-10-05T11:23:06.445071+00:00",
+      "resolved_path": "/data/workspaces/khoand30/workspace/cva6_uboot/rocket_external_flash/artifact/zynqmp_fsbl.elf",
+      "sha256": "220bdfd65b671c0618d1c19bae599bd80e72f4a8837bb8146e17f1f0cc6892b1",
+      "size": 794880,
+      "crc32": "0x7d50066b"
+    },
+    "fsbl-build.json": {
+      "size": 535,
+      "sha256": "386b583ebfe4c0533710d390fdaa871c7b7de4b1b77cd0ce2b4b3aaac3fb29fe",
+      "resolved_path": "/ssd3/workspaces-ssd/khoand30/working/cva6_uboot/rocket_external_flash/artifact/fsbl-build.json",
+      "mtime": "2026-10-19T01:14:12.365431+00:00",
+      "crc32": "0x2c90d88a"
+    },
+    "verify_artifacts.py": {
+      "size": 4437,
+      "sha256": "c6a1ba158f3e5af6e7ba0a5b80ff29aff766bddc276bb5fe22752f280c4aa74d",
+      "resolved_path": "/data/workspaces/khoand30/workspace/cva6_uboot/rocket_external_flash/artifact/verify_artifacts.py",
+      "mtime": "2026-10-05T11:41:08.931786+00:00",
+      "crc32": "0x562df45e"
+    }
+  },
+  "board": "zcu102",
+  "bringup_bundle": null,
+  "generated_at": "2026-10-08T03:34:56.631503+00:00",
+  "known_good_dir": "/ssd3/workspaces-ssd/danhdt4/harness/runs/20260910-205207_rocket-2core-opensbi-uboot-qspi_zcu102/artifacts",
+  "origin": "local_rocket_full_build",
+  "run_id": "boot-pair-20261008T033456.631503Z",
+  "schema": 1,
+  "source_dir": "/data/workspaces/khoand30/workspace/anhDanh/fsbl",
+  "source_repos": {
+    "fsbl": {
+      "path": "/data/workspaces/khoand30/workspace/cva6_uboot/rocket_external_flash/fsbl_rocket_externel_flash",
+      "source_sha256": {
+        "build_fsbl.sh": "54dbbebac754c73b115d41bc8eaa925df7ab297e41146e03ef0fd789999837dd",
+        "main.c": "88b437eadabe69cd0c10c9d2bccabbd639d1d6f57e8a661560715349781c62fa",
+        "start.S": "9fb002ec2ad2b09b76adbcb05c58804f2871134f8970b358d3b62a8b310f9b0c",
+        "linker.ld.S": "2f6ba7e860c82dd176759cc6b1ee5d407d52f403536f9b784d064ec5546ee1be",
+        "fsbl_config.h": "d45e27e1dd0b8ea0820aac86b5690c5287552e0137ba4d12284a0cd18b8bbd38",
+        "fsbl_bootrom_abi.h": "81e2115f100fac54b5605aaaa8024c2499f042b9f238191414b9c3e16f092c31"
+      }
+    },
+    "uboot": {
+      "method": "Normal make output from the Rocket external-SPI-NOR profile; no repacking by this helper",
+      "path": "/data/workspaces/khoand30/workspace/cva6_uboot/U-boot/u-boot",
+      "source": {
+        "path": "/data/workspaces/khoand30/workspace/cva6_uboot/U-boot/u-boot",
+        "head": "b88e4c837b6540133471dc4fc1fba35d2ae53ef4",
+        "diff_sha256": "dff337b32e8e343214e69f662d6e27d7ccc76ee18bdd24012f735bf39ef6e572",
+        "status": [
+          " M u-boot/cmd/Kconfig",
+          " M u-boot/cmd/Makefile",
+          " M u-boot/configs/sovra_rocket_external_flash_defconfig",
+          "?? u-boot/cmd/csu_demo.c"
+        ],
+        "untracked_sha256": {
+          "cmd/csu_demo.c": "f32ada72abc4e2137c2c9c493a46e7805597a0239c0d706fc786af40a261801a"
+        },
+        "key_source_sha256": {
+          "Makefile": "9ddb10e5042f40505dd79ba15ee2f382f6055374b1ee27eba72a91fb8384e7db",
+          "configs/sovra_rocket_external_flash_defconfig": "62caf8af63ed38edd4495a1bbce8885e9bb0a51f581fdd44d217b4565c6b5dd4",
+          "arch/riscv/dts/rocket-external-flash-zcu102.dts": "e4610506d122fa27f569ef60ff854fb79c59e342cd0577d0e704e707c079f580",
+          "arch/riscv/dts/rocket-zcu102.dts": "5a112c8be3c4560492d07415b2e1a3e442fdb2338b490d44fd4002b44a3795dd",
+          "include/configs/qemu-riscv.h": "3c4580b6fedec7b2b6a2a17e929f3a6e24663ec60999fea7d738d852812aa3c1",
+          "arch/riscv/cpu/start.S": "fd5e3b57376255680b8bde4b479bf3835b990d08399700985e290b67c5b47d05",
+          "drivers/serial/serial_sifive.c": "077e7e971cffa1bbb7acee52f9e6a5bb94bc24819f4fb13d2f92bd563202dc17",
+          "tools/check-sovra-control-dtb.py": "d361214f08c559a87833a2f232dcd61cf8b3fefa885301c17bb1800bfac11b93"
+        }
+      },
+      "build_output": "/data/workspaces/khoand30/workspace/cva6_uboot/rocket_external_flash/build-uboot-external-flash-20261005",
+      "evidence_dir": "/data/workspaces/khoand30/workspace/cva6_uboot/rocket_external_flash/build/boot-pair-20261008T033456.631503Z/uboot-build-evidence",
+      "files_sha256": {
+        ".config": "63d9352ee6a8d59048f068d8c9b0bfd8fd2564d6558a8156ac25eecfd61921f2",
+        "include/config/auto.conf": "a51f96917d7639a8d919c08052aa447630b8fa062c9e51357ac58585a7965848",
+        "include/generated/autoconf.h": "554b84a50071d13b0df938a748148831dc73195bbdfcaa69cc120635db6dea7c",
+        "u-boot": "f5f449ca911cfbe7221987c3939261f3ac6728a1f488fcd41bf471b46a7a554c",
+        "u-boot.map": "eba85a1596ee0012d09a0e693e7023720ab1f1310ee38161ac57022ebc131e56",
+        "u-boot.bin": "2298affa592be9070e88f8c8d0d52aaa5abe28f7d1dcf60331cab6e678197099",
+        "u-boot-nodtb.bin": "55a8aae1205ae04891249958f45d63084a54c0b49a959018f170c783c726878e",
+        "dts/dt.dtb": "413d311b8a19b47c163ae7c34883926d624896b25cd23866e6ae3d4fa5ec7e4d",
+        ".u-boot.bin.cmd": "d8d17b470f29a3834460a69747bb8efe73e2f33c03c2551bc65c83fe9e66c26a",
+        ".u-boot-nodtb.bin.cmd": "d8806f70ba11fdb5fe4a8c3a9d2e879f46316230a1178b43a921069a426e1287"
+      },
+      "config_sha256": "63d9352ee6a8d59048f068d8c9b0bfd8fd2564d6558a8156ac25eecfd61921f2",
+      "image_sha256": "2298affa592be9070e88f8c8d0d52aaa5abe28f7d1dcf60331cab6e678197099",
+      "full_build_log": null,
+      "build_completion_note": "Caller must wait for make/build.sh success; artifacts and resolved config checked independently"
+    },
+    "hardware_dts": {
+      "path": "/data/workspaces/khoand30/workspace/cva6_uboot/rocket_external_flash/rocket_externel_flash.dts",
+      "sha256": "8b31df5837ba0b4356f9d6bc3938eb5466dbd8751168177daa8882107dd2a857",
+      "compiled_artifact": "dtb.dtb"
+    }
+  },
+  "variant": "rocket-2core-opensbi-uboot-qspi",
+  "baseline_provenance": {
+    "run_id": "20260915-075302_rocket-2core-opensbi-uboot-qspi_zcu102",
+    "generated_at": "2026-09-15T00:53:03.329688+00:00",
+    "source_repos": {
+      "dts": {
+        "branch": "sovra-dev",
+        "dirty": true,
+        "git": true,
+        "head": "054dc50fd30dd8eca6b558173b50e1cba4913eaf",
+        "path": "/ssd3/workspaces-ssd/danhdt4/harness/source/dts",
+        "status_short": [
+          "M ../../configs/variants/rocket-2core-opensbi-uboot-qspi-pass-new-bit.yaml",
+          " M ../../configs/variants/rocket-2core-opensbi-uboot-qspi-pass.yaml",
+          " M ../../configs/variants/rocket-2core-opensbi-uboot-qspi.yaml",
+          "?? ../../.fsbl-no-handoff-build.mQzjlv/",
+          "?? ../../.fsbl-no-handoff-build.path",
+          "?? ../../README_BUILD_UBOOT.md",
+          "?? ../../artifacts-registry/cva6-linux0_2-ucos3-kick-ecall-module-client/",
+          "?? ../../artifacts-registry/cva6-linux0_2-ucos3-kick-ecall-single-uart/",
+          "?? ../../artifacts-registry/cva6-linux0_2-ucos3-manet-loopback/",
+          "?? ../../artifacts-registry/cva6-linux0_2-ucos3-rpmsg-api-test-v2-interactive/",
+          "?? ../../artifacts-registry/cva6-linux0_2-ucos3-rpmsg-userspace-verify/",
+          "?? ../../artifacts-registry/rocket-2core-opensbi-uboot-qspi/",
+          "?? ../../artifacts-registry/rocket-2core-opensbi-uboot/",
+          "?? ../../clockInfo.txt",
+          "?? ../../config.h",
+          "?? ../../cong/",
+          "?? ../../cva6s_flash.bit",
+          "?? ../../docs/common/archive/",
+          "?? ../../rocket-load-exact-20260910/",
+          "?? ../../rocket-load-pass073-20260910/",
+          "?? ../../rocket-load-pass073-rerun-20260910/",
+          "?? ../../rocket-qspi-no-flash-20260914-203402/",
+          "?? ../../rocket-qspi-no-flash-20260914-203522/",
+          "?? ../../rocket-qspi-no-flash-20260914-203644/",
+          "?? ../../rocket-qspi-no-flash-20260914-203900/",
+          "?? ../../rocket-qspi-no-flash-20260914-204243/",
+          "?? ../../scripts/.tmp_export_nomemap.tcl",
+          "?? ../../scripts/.tmp_probe_newbit_rom.cfg",
+          "?? ../../scripts/.tmp_rocket_low_mem_probe.S",
+          "?? ../../scripts/.tmp_rocket_low_mem_probe.cfg",
+          "?? ../../scripts/program_rocket_qspi.sh",
+          "?? ../../scripts/recover_bitstream_from_ddr.sh",
+          "?? ../../scripts/rocket-2core-qspi-no-flash.sh",
+          "?? ../../scripts/rocket-2core-qspi-standalone.sh",
+          "?? ../linux",
+          "?? ../opensbi",
+          "?? ../u-boot",
+          "?? ../../vivado.jou",
+          "?? ../../vivado/",
+          "?? ../../vivado_3918377.backup.jou",
+          "?? ../../vivado_4148584.backup.jou",
+          "?? ../../vivado_4151900.backup.jou",
+          "?? ../../vivado_4153404.backup.jou",
+          "?? ../../vivado_4155762.backup.jou",
+          "?? ../../xicom_zynq_bin1190690",
+          "?? ../../xicom_zynq_bin1216979",
+          "?? ../../xicom_zynq_bin1375191"
+        ],
+        "toplevel": "/ssd3/workspaces-ssd/danhdt4/harness"
+      },
+      "harness": {
+        "branch": "sovra-dev",
+        "dirty": true,
+        "git": true,
+        "head": "054dc50fd30dd8eca6b558173b50e1cba4913eaf",
+        "path": "/ssd3/workspaces-ssd/danhdt4/harness",
+        "status_short": [
+          "M configs/variants/rocket-2core-opensbi-uboot-qspi-pass-new-bit.yaml",
+          " M configs/variants/rocket-2core-opensbi-uboot-qspi-pass.yaml",
+          " M configs/variants/rocket-2core-opensbi-uboot-qspi.yaml",
+          "?? .fsbl-no-handoff-build.mQzjlv/",
+          "?? .fsbl-no-handoff-build.path",
+          "?? README_BUILD_UBOOT.md",
+          "?? artifacts-registry/cva6-linux0_2-ucos3-kick-ecall-module-client/",
+          "?? artifacts-registry/cva6-linux0_2-ucos3-kick-ecall-single-uart/",
+          "?? artifacts-registry/cva6-linux0_2-ucos3-manet-loopback/",
+          "?? artifacts-registry/cva6-linux0_2-ucos3-rpmsg-api-test-v2-interactive/",
+          "?? artifacts-registry/cva6-linux0_2-ucos3-rpmsg-userspace-verify/",
+          "?? artifacts-registry/rocket-2core-opensbi-uboot-qspi/",
+          "?? artifacts-registry/rocket-2core-opensbi-uboot/",
+          "?? clockInfo.txt",
+          "?? config.h",
+          "?? cong/",
+          "?? cva6s_flash.bit",
+          "?? docs/common/archive/",
+          "?? rocket-load-exact-20260910/",
+          "?? rocket-load-pass073-20260910/",
+          "?? rocket-load-pass073-rerun-20260910/",
+          "?? rocket-qspi-no-flash-20260914-203402/",
+          "?? rocket-qspi-no-flash-20260914-203522/",
+          "?? rocket-qspi-no-flash-20260914-203644/",
+          "?? rocket-qspi-no-flash-20260914-203900/",
+          "?? rocket-qspi-no-flash-20260914-204243/",
+          "?? scripts/.tmp_export_nomemap.tcl",
+          "?? scripts/.tmp_probe_newbit_rom.cfg",
+          "?? scripts/.tmp_rocket_low_mem_probe.S",
+          "?? scripts/.tmp_rocket_low_mem_probe.cfg",
+          "?? scripts/program_rocket_qspi.sh",
+          "?? scripts/recover_bitstream_from_ddr.sh",
+          "?? scripts/rocket-2core-qspi-no-flash.sh",
+          "?? scripts/rocket-2core-qspi-standalone.sh",
+          "?? source/linux",
+          "?? source/opensbi",
+          "?? source/u-boot",
+          "?? vivado.jou",
+          "?? vivado/",
+          "?? vivado_3918377.backup.jou",
+          "?? vivado_4148584.backup.jou",
+          "?? vivado_4151900.backup.jou",
+          "?? vivado_4153404.backup.jou",
+          "?? vivado_4155762.backup.jou",
+          "?? xicom_zynq_bin1190690",
+          "?? xicom_zynq_bin1216979",
+          "?? xicom_zynq_bin1375191"
+        ],
+        "toplevel": "/ssd3/workspaces-ssd/danhdt4/harness"
+      },
+      "linux": {
+        "branch": "sovra-dev",
+        "dirty": false,
+        "git": true,
+        "head": "d1bbfff243b6f0af2e4cbcc67a06e913dc51feb8",
+        "path": "/ssd3/workspaces-ssd/danhdt4/source/linux",
+        "status_short": [],
+        "toplevel": "/ssd3/workspaces-ssd/danhdt4/source/linux"
+      },
+      "opensbi": {
+        "branch": "sovra-dev",
+        "dirty": true,
+        "git": true,
+        "head": "d47c23b7d5a3309eb365c2c529b4ce11d6a7543c",
+        "path": "/ssd3/workspaces-ssd/danhdt4/source/opensbi",
+        "status_short": [
+          "?? build-amp-ipi-debug-su-embedfdt/",
+          "?? build-amp-ipi-debug-su-fdt2m/",
+          "?? build-amp-ipi-debug-su-fdt32m/",
+          "?? build-amp-ipi-debug-su/",
+          "?? build-amp-ipi-debug/",
+          "?? build-pmu-mpxy-check/",
+          "?? scripts/Kconfiglib/__pycache__/"
+        ],
+        "toplevel": "/ssd3/workspaces-ssd/danhdt4/source/opensbi"
+      },
+      "opensbi_external": null,
+      "uboot": {
+        "branch": "sovra-dev",
+        "dirty": false,
+        "git": true,
+        "head": "13626dcf9db46a49bc3f39eec627aee2a89a4ab7",
+        "path": "/ssd3/workspaces-ssd/danhdt4/source/u-boot",
+        "status_short": [],
+        "toplevel": "/ssd3/workspaces-ssd/danhdt4/source/u-boot"
+      },
+      "zephyr_amp": {
+        "branch": "master",
+        "dirty": true,
+        "git": true,
+        "head": "b48564c397befa5553d6517ef58dca585e3d1f0c",
+        "path": "/ssd3/workspaces-ssd/danhdt4/source/zephyr-amp",
+        "status_short": [
+          "M CMakeLists.txt",
+          " M prj.conf",
+          " M src/main.c",
+          " M src/sovra_amp_mbox.h",
+          "?? Kconfig",
+          "?? boards/",
+          "?? build/",
+          "?? dts/",
+          "?? src/drivers/",
+          "?? src/rpmsg_app.c",
+          "?? src/sovra_amp_rpmsg_notify.h",
+          "?? src/sovra_log.h"
+        ],
+        "toplevel": "/ssd3/workspaces-ssd/danhdt4/source/zephyr-amp"
+      },
+      "zephyr_rt_framework": {
+        "git": false,
+        "path": "/ssd3/workspaces-ssd/danhdt4/source/zephyr-rt-framework"
+      }
+    },
+    "variant_config": {
+      "address_map": "rocket-ddr-v1-uboot",
+      "boot_flow": {
+        "address_map": "rocket-ddr-v1-uboot",
+        "fdt_addr": 2181038080,
+        "next_addr": 2149580800,
+        "next_stage": "uboot"
+      },
+      "bringup_bundle": null,
+      "dts_source": "rocket-zcu102-2g-linux-50mhz.dts",
+      "expected_cpu_count": 2,
+      "family": "rocket",
+      "fsbl_only": true,
+      "harts": [
+        0,
+        1
+      ],
+      "kernel_config_overrides": {},
+      "linux_feature_profile": "baseline",
+      "memmap": {
+        "dtb": "0x82000000",
+        "fw_jump": "0x80000000",
+        "kernel": "0x81000000",
+        "rootfs": "0x84000000",
+        "uboot": "0x80200000"
+      },
+      "opensbi_config_overrides": {
+        "CONFIG_FDT_MPXY": "n",
+        "CONFIG_FDT_MPXY_RPMI_CLOCK": "n",
+        "CONFIG_FDT_MPXY_RPMI_DEBUG": "n",
+        "CONFIG_FDT_MPXY_RPMI_DEVICE_POWER": "n",
+        "CONFIG_FDT_MPXY_RPMI_DEVICE_RESET": "n",
+        "CONFIG_FDT_MPXY_RPMI_MBOX": "n",
+        "CONFIG_SBI_ECALL_MPXY": "n",
+        "CONFIG_SBI_ECALL_SOVRA_AMP": "n"
+      },
+      "opensbi_feature_profile": "baseline",
+      "os": "opensbi+uboot",
+      "payload_selectors": {
+        "payloads": {
+          "uboot": "uboot-sovra"
+        },
+        "uboot_build": {
+          "append_dtb": true,
+          "arch": "riscv",
+          "boot_command": "cp.b {qspi_addr.dtb} {memmap.dtb} {artifact_size.dtb}; cp.b {qspi_addr.kernel} {memmap.kernel} {artifact_size.kernel}; cp.b {qspi_addr.rootfs} {memmap.rootfs} {artifact_size.rootfs}; booti {memmap.kernel} {memmap.rootfs}:{artifact_size.rootfs} {memmap.dtb}",
+          "boot_delay": 0,
+          "control_dtb": "rocket-zcu102",
+          "cross_compile": "riscv64-linux-gnu-",
+          "defconfig": "sovra_viettel_jtag_uboot_defconfig",
+          "expected_dram": {
+            "base": 2147483648,
+            "size": 268435456
+          },
+          "memmap_key": "uboot",
+          "pre_console_buf_addr": 2148532224,
+          "source_dir": "source/u-boot",
+          "use_dtb_bootargs": true
+        }
+      },
+      "source_policy": "integrated",
+      "status": "stub"
+    },
+    "known_good_dir": "/ssd3/workspaces-ssd/danhdt4/harness/runs/20260910-205207_rocket-2core-opensbi-uboot-qspi_zcu102/artifacts",
+    "origin": "run_artifacts"
+  },
+  "local_build_report": "fsbl-build.json",
+  "validation": "Host build, DTB/manifest/packing checks only; board test pending",
+  "uboot_environment": {
+    "bootcmd": "run boot_qspi",
+    "bootdelay": "3"
+  },
+  "history": [
+    {
+      "generated_at": "2026-09-30T04:42:41.968979+00:00",
+      "origin": "local_rocket_control_dtb_fix",
+      "manifest_backup": "/data/workspaces/khoand30/workspace/anhDanh/build/boot-pair-20260930T060426.643635Z/previous_artifacts/artifact_manifest.json",
+      "manifest_sha256": "da9beab0a215cf091482e949a5b23d47b45f35b50fafd0857a4004ef65562538"
+    },
+    {
+      "generated_at": "2026-09-30T06:04:26.643635+00:00",
+      "origin": "local_rocket_full_build",
+      "manifest_backup": "/data/workspaces/khoand30/workspace/anhDanh/build/boot-pair-20260930T072312.400089Z/previous_artifacts/artifact_manifest.json",
+      "manifest_sha256": "0259f767d5e9a118a87f80d0b3db474cdca23fd2bdf2d9cfd1301ae508c9d822"
+    },
+    {
+      "generated_at": "2026-09-30T07:23:12.400089+00:00",
+      "origin": "local_rocket_full_build",
+      "manifest_backup": "/data/workspaces/khoand30/workspace/anhDanh/build/boot-pair-20260930T112810.561621Z/previous_artifacts/artifact_manifest.json",
+      "manifest_sha256": "6963b3ada7f032cc5e93876ec094fbe9c5e1b76f5125647380e30a99c4aad51d"
+    },
+    {
+      "generated_at": "2026-09-30T11:28:10.561621+00:00",
+      "origin": "local_rocket_full_build",
+      "manifest_backup": "/data/workspaces/khoand30/workspace/anhDanh/build/boot-pair-20261001T022109.929198Z/previous_artifacts/artifact_manifest.json",
+      "manifest_sha256": "5b62b039e554096be46509ce250793bead56605b8f0dda5df5444721cf21f04e"
+    },
+    {
+      "generated_at": "2026-10-01T02:21:09.929198+00:00",
+      "origin": "local_rocket_full_build",
+      "manifest_backup": "/data/workspaces/khoand30/workspace/anhDanh/build/boot-pair-20261001T081106.347140Z/previous_artifacts/artifact_manifest.json",
+      "manifest_sha256": "d25d39883a9ee64c3d9aefd886bfb4992652133ee7767c9f2416006203495c72"
+    },
+    {
+      "generated_at": "2026-10-01T08:11:06.347140+00:00",
+      "origin": "local_rocket_full_build",
+      "manifest_backup": "/data/workspaces/khoand30/workspace/cva6_uboot/anhDanh/build/boot-pair-20261004T061557.758403Z/previous_artifacts/artifact_manifest.json",
+      "manifest_sha256": "8b9ac9a82db44e38bd372d832a19c123a1ca838445006bc8a5e03db2720fd334"
+    },
+    {
+      "generated_at": "2026-10-04T06:15:57.758403+00:00",
+      "origin": "local_rocket_full_build",
+      "manifest_backup": "/data/workspaces/khoand30/workspace/cva6_uboot/anhDanh/build/boot-pair-20261004T061720.457283Z/previous_artifacts/artifact_manifest.json",
+      "manifest_sha256": "fbd22f74059b1dbbc5771692d70007420e2d5eade069387777083b0ea65c6b04"
+    },
+    {
+      "generated_at": "2026-10-04T06:17:20.457283+00:00",
+      "origin": "local_rocket_full_build",
+      "manifest_backup": "/data/workspaces/khoand30/workspace/cva6_uboot/rocker_external_flash/build/boot-pair-20261005T114118.124498Z/previous_artifacts/artifact_manifest.json",
+      "manifest_sha256": "1fd5b54b6f3b797042127e03f566b8b6d23643d04d96a8da4915c3e9e9ed34a0"
+    },
+    {
+      "generated_at": "2026-10-05T11:41:18.124498+00:00",
+      "origin": "local_rocket_full_build",
+      "manifest_backup": "/data/workspaces/khoand30/workspace/cva6_uboot/rocker_external_flash/build/boot-pair-20261005T114527.145729Z/previous_artifacts/artifact_manifest.json",
+      "manifest_sha256": "a5ed02233b8fa06c8ba05bc9ea32d38b2427002b926640a337fbd08143f1605e"
+    },
+    {
+      "generated_at": "2026-10-05T11:45:27.145729+00:00",
+      "origin": "local_rocket_full_build",
+      "manifest_backup": "/data/workspaces/khoand30/workspace/cva6_uboot/rocket_external_flash/build/boot-pair-20261008T033456.631503Z/previous_artifacts/artifact_manifest.json",
+      "manifest_sha256": "d0fce2ff3c4683e0936e471105da043da6b322f5d3b24b1221ae1fd8b3b15a8e"
+    }
+  ]
+}
