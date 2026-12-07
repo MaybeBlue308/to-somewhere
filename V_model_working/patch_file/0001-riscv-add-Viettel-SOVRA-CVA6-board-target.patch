@@ -1,0 +1,293 @@
+From 2f959261862b9fc9e7db6c37e11751a0cb095a15 Mon Sep 17 00:00:00 2001
+From: Phomai <phomai@es>
+Date: Fri, 30 Oct 2026 16:59:05 +0700
+Subject: [PATCH 1/2] riscv: add Viettel SOVRA CVA6 board target
+
+Add a dedicated TARGET_VIETTEL_SOVRA_ROCKET board with its own control DT and
+
+default environment. The initial policy is QSPI only and does not alter
+
+QEMU behaviour.
+
+Signed-off-by: Phomai <phomai@es>
+
+diff --git a/arch/riscv/Kconfig b/arch/riscv/Kconfig
+index 6d0d812ddb5..55f5befbf14 100644
+--- a/arch/riscv/Kconfig
++++ b/arch/riscv/Kconfig
+@@ -20,6 +20,12 @@ config TARGET_OPENPITON_RISCV64
+ config TARGET_QEMU_VIRT
+ 	bool "Support QEMU Virt Board"
+ 
++config TARGET_VIETTEL_SOVRA_ROCKET
++	bool "Support Viettel SOVRA Rocket (CVA6) ZCU102 board"
++	help
++	  Select this for the Viettel SOVRA CVA6 configuration running on
++	  the ZCU102 platform.
++
+ config TARGET_SIFIVE_UNLEASHED
+ 	bool "Support SiFive Unleashed Board"
+ 
+@@ -77,6 +83,7 @@ source "board/AndesTech/ae350/Kconfig"
+ source "board/emulation/qemu-riscv/Kconfig"
+ source "board/microchip/mpfs_icicle/Kconfig"
+ source "board/openpiton/riscv64/Kconfig"
++source "board/viettel/viettel_sovra_rocket/Kconfig"
+ source "board/sifive/unleashed/Kconfig"
+ source "board/sifive/unmatched/Kconfig"
+ source "board/sipeed/maix/Kconfig"
+diff --git a/arch/riscv/dts/Makefile b/arch/riscv/dts/Makefile
+index be6c8a42272..83f51ec23ef 100644
+--- a/arch/riscv/dts/Makefile
++++ b/arch/riscv/dts/Makefile
+@@ -4,6 +4,7 @@ dtb-$(CONFIG_TARGET_ANDES_AE350) += ae350_32.dtb ae350_64.dtb
+ dtb-$(CONFIG_TARGET_MICROCHIP_ICICLE) += mpfs-icicle-kit.dtb
+ dtb-$(CONFIG_TARGET_QEMU_VIRT) += qemu-virt32.dtb qemu-virt64.dtb
+ dtb-$(CONFIG_TARGET_OPENPITON_RISCV64) += openpiton-riscv64.dtb
++dtb-$(CONFIG_TARGET_VIETTEL_SOVRA_ROCKET) += viettel-sovra-rocket.dtb
+ dtb-$(CONFIG_TARGET_SIFIVE_UNLEASHED) += hifive-unleashed-a00.dtb
+ dtb-$(CONFIG_TARGET_SIFIVE_UNMATCHED) += hifive-unmatched-a00.dtb
+ dtb-$(CONFIG_TARGET_SIPEED_MAIX) += k210-maix-bit.dtb
+diff --git a/arch/riscv/dts/viettel-sovra-rocket.dts b/arch/riscv/dts/viettel-sovra-rocket.dts
+new file mode 100644
+index 00000000000..c26cf09b295
+--- /dev/null
++++ b/arch/riscv/dts/viettel-sovra-rocket.dts
+@@ -0,0 +1,87 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * Viettel SOVRA Rocket (CVA6) ZCU102 control DT.
++ *
++ * The 500 kHz timebase and addresses below are inherited from the previous
++ * Rocket profile. They are build-time placeholders only until RTL/FPGA
++ * evidence confirms every value. Do not claim board validation from this DT.
++ */
++/dts-v1/;
++
++/ {
++	#address-cells = <2>;
++	#size-cells = <2>;
++	compatible = "viettel,sovra-cva6-zcu102", "ucb-bar,chipyard-dev";
++	model = "Viettel SOVRA Rocket (CVA6) ZCU102";
++
++	aliases {
++		serial0 = &uart0;
++	};
++
++	chosen {
++		stdout-path = &uart0;
++		bootargs = "root=/dev/ram rw console=ttySIF0,115200 earlycon=sbi";
++	};
++
++	cpus {
++		#address-cells = <1>;
++		#size-cells = <0>;
++		timebase-frequency = <500000>; /* TBD_HW: verify against RTL */
++
++		cpu0: cpu@0 {
++			compatible = "openhwgroup,cva6", "riscv";
++			device_type = "cpu";
++			reg = <0>;
++			mmu-type = "riscv,sv39";
++			riscv,isa = "rv64imafdczicsr_zifencei";
++			status = "okay";
++			cpu0_intc: interrupt-controller {
++				#interrupt-cells = <1>;
++				compatible = "riscv,cpu-intc";
++				interrupt-controller;
++			};
++		};
++	};
++
++	memory@80000000 {
++		device_type = "memory";
++		reg = <0x0 0x80000000 0x0 0x80000000>; /* TBD_HW: verify size */
++	};
++
++	soc {
++		#address-cells = <1>;
++		#size-cells = <1>;
++		compatible = "ucb-bar,chipyard-soc", "simple-bus";
++		ranges = <0x0 0x0 0x0 0x20000000>;
++
++		pbus_clock: pbus-clock {
++			#clock-cells = <0>;
++			clock-frequency = <50000000>; /* TBD_HW: verify clock */
++			compatible = "fixed-clock";
++		};
++
++		clint@2000000 {
++			compatible = "riscv,clint0";
++			interrupts-extended = <&cpu0_intc 3 &cpu0_intc 7>;
++			reg = <0x02000000 0x00010000>;
++		};
++
++		plic: interrupt-controller@c000000 {
++			#interrupt-cells = <1>;
++			compatible = "riscv,plic0";
++			interrupt-controller;
++			interrupts-extended = <&cpu0_intc 11 &cpu0_intc 9>;
++			reg = <0x0c000000 0x04000000>;
++			riscv,max-priority = <3>;
++			riscv,ndev = <2>;
++		};
++
++		uart0: serial@10020000 {
++			compatible = "sifive,uart0";
++			clocks = <&pbus_clock>;
++			clock-frequency = <50000000>;
++			current-speed = <115200>;
++			reg = <0x10020000 0x1000>;
++		};
++	};
++};
+diff --git a/board/viettel/viettel_sovra_rocket/Kconfig b/board/viettel/viettel_sovra_rocket/Kconfig
+new file mode 100644
+index 00000000000..73b2ade0b7b
+--- /dev/null
++++ b/board/viettel/viettel_sovra_rocket/Kconfig
+@@ -0,0 +1,27 @@
++if TARGET_VIETTEL_SOVRA_ROCKET
++
++config SYS_BOARD
++	default "viettel_sovra_rocket"
++
++config SYS_VENDOR
++	default "viettel"
++
++config SYS_CPU
++	default "generic"
++
++config SYS_CONFIG_NAME
++	default "viettel_sovra_rocket"
++
++config TEXT_BASE
++	default 0x80200000 if RISCV_SMODE
++	default 0x80000000 if !RISCV_SMODE
++
++config BOARD_SPECIFIC_OPTIONS # dummy
++	def_bool y
++	select GENERIC_RISCV
++	select RISCV_TIMER
++	select SIFIVE_SERIAL
++	select SYSRESET
++	select SYSRESET_SBI
++
++endif
+diff --git a/board/viettel/viettel_sovra_rocket/Makefile b/board/viettel/viettel_sovra_rocket/Makefile
+new file mode 100644
+index 00000000000..73d94975e15
+--- /dev/null
++++ b/board/viettel/viettel_sovra_rocket/Makefile
+@@ -0,0 +1,3 @@
++# SPDX-License-Identifier: GPL-2.0+
++
++obj-y += viettel_sovra_rocket.o
+diff --git a/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.c b/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.c
+new file mode 100644
+index 00000000000..edad334d182
+--- /dev/null
++++ b/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.c
+@@ -0,0 +1,15 @@
++// SPDX-License-Identifier: GPL-2.0+
++
++#include <stdio.h>
++
++int board_init(void)
++{
++	return 0;
++}
++
++int checkboard(void)
++{
++	puts("Board: Viettel SOVRA Rocket (CVA6) ZCU102\n");
++
++	return 0;
++}
+diff --git a/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env b/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env
+new file mode 100644
+index 00000000000..08dc692f87d
+--- /dev/null
++++ b/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env
+@@ -0,0 +1,24 @@
++stdin=serial
++stdout=serial
++stderr=serial
++
++bootdelay=3
++bootcmd=run boot_qspi
++boot_targets=qspi
++menucmd=bootmenu -1
++bootmenu_0=Boot from QSPI=run boot_qspi
++bootmenu_1=U-boot console=echo U-Boot console
++
++kernel_addr_r=0x81000000
++fdt_addr_r=0x82000000
++ramdisk_addr_r=0x84000000
++
++qspi_dtb_addr=0xc0500000
++qspi_kernel_addr=0xc0600000
++qspi_rootfs_addr=0xc1a00000
++
++boot_fail=echo [VIETTEL SOVRA BOOT] ERROR: ${boot_errmsg}; false
++check_dtb=if fdt addr -q ${qspi_dtb_addr}; then true; else setenv boot_errmsg no_valid_dtb_at_${qspi_dtb_addr}; false; fi
++check_kernel=setexpr kernel_magic_addr ${qspi_kernel_addr} + 0x38; if itest.l *${kernel_magic_addr} == 0x05435352; then true; else setenv boot_errmsg no_riscv_image_at_${qspi_kernel_addr}; false; fi
++get_rootfs_size=if fdt addr -q ${qspi_dtb_addr} && fdt get value rootfs_start /chosen linux,initrd-start 1 && fdt get value rootfs_end /chosen linux,initrd-end 1; then setexpr rootfs_size ${rootfs_end} - ${rootfs_start}; else setenv boot_errmsg initrd_size_missing_in_source_dtb; false; fi
++boot_qspi=setenv boot_errmsg; if run check_dtb && run check_kernel && run get_rootfs_size; then if fdt header get fdt_size totalsize && cp.b ${qspi_dtb_addr} ${fdt_addr_r} ${fdt_size} && setexpr kernel_size_addr ${qspi_kernel_addr} + 0x10 && setexpr.l kernel_size *${kernel_size_addr} && cp.b ${qspi_kernel_addr} ${kernel_addr_r} ${kernel_size} && cp.b ${qspi_rootfs_addr} ${ramdisk_addr_r} ${rootfs_size}; then booti ${kernel_addr_r} ${ramdisk_addr_r}:${rootfs_size} ${fdt_addr_r}; setenv boot_errmsg booti_returned; fi; fi; run boot_fail
+diff --git a/configs/viettel_sovra_rocket_deconfig b/configs/viettel_sovra_rocket_deconfig
+new file mode 100644
+index 00000000000..809ee91b2ed
+--- /dev/null
++++ b/configs/viettel_sovra_rocket_deconfig
+@@ -0,0 +1,32 @@
++# Viettel SOVRA Rocket (CVA6) ZCU102 initial non-secure raw-QSPI profile.
++CONFIG_RISCV=y
++CONFIG_TARGET_VIETTEL_SOVRA_ROCKET=y
++CONFIG_ARCH_RV64I=y
++CONFIG_RISCV_SMODE=y
++CONFIG_SYS_MALLOC_LEN=0x800000
++CONFIG_NR_DRAM_BANKS=1
++CONFIG_HAS_CUSTOM_SYS_INIT_SP_ADDR=y
++CONFIG_CUSTOM_SYS_INIT_SP_ADDR=0x80200000
++CONFIG_SYS_LOAD_ADDR=0x88000000
++CONFIG_SYS_BOOTM_LEN=0x4000000
++CONFIG_DEFAULT_DEVICE_TREE="viettel-sovra-rocket"
++CONFIG_OF_SEPARATE=y
++CONFIG_ENV_SIZE=0x20000
++CONFIG_ENV_IS_NOWHERE=y
++CONFIG_FIT=y
++# CONFIG_FIT_SIGNATURE is not set
++CONFIG_USE_BOOTCOMMAND=y
++CONFIG_BOOTCOMMAND="run boot_qspi"
++CONFIG_BOOTDELAY=3
++CONFIG_CMD_BOOTI=y
++CONFIG_CMD_BOOTMENU=y
++CONFIG_CMD_FDT=y
++CONFIG_CMD_ITEST=y
++CONFIG_CMD_SETEXPR=y
++CONFIG_HUSH_PARSER=y
++CONFIG_DISPLAY_CPUINFO=y
++CONFIG_DISPLAY_BOARDINFO=y
++# CONFIG_NET is not set
++# CONFIG_MMC is not set
++# CONFIG_USB is not set
++# CONFIG_SPI is not set
+diff --git a/include/configs/viettel_sovra_rocket.h b/include/configs/viettel_sovra_rocket.h
+new file mode 100644
+index 00000000000..5e1ff48f994
+--- /dev/null
++++ b/include/configs/viettel_sovra_rocket.h
+@@ -0,0 +1,10 @@
++/* SPDX-License-Identifier: GPL-2.0+ */
++/*
++ * Board-specific options belong in Kconfig, the control DT and the
++ * board environment. This header exists because SYS_CONFIG_NAME requires it.
++ */
++
++#ifndef __CONFIG_VIETTEL_SOVRA_ROCKET_H
++#define __CONFIG_VIETTEL_SOVRA_ROCKET_H
++
++#endif
+-- 
+2.43.0
+

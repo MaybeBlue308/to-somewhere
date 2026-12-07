@@ -1,0 +1,78 @@
+language: vi
+font: Liberation Serif
+project:
+  name: SOVRA U-Boot
+  product_code: SOVRA
+  stage: EVT
+  subsystem: UBOOT
+  ip_core: ''
+  organization_parent: Tập đoàn Công nghiệp - Viễn thông Quân đội
+  organization: Trung tâm Bán dẫn Viettel
+  classification: LƯU HÀNH NỘI BỘ
+  footer_notice: Tài liệu này thuộc sở hữu của Viettel. Việc phát tán, sử dụng trái
+    phép bị nghiêm cấm
+  logo: ''
+paths:
+  src: ../yaml
+  diagrams: ../diagram
+  out: ../output
+  build: ../output/.techdocs/build
+glossary:
+- glossary.yaml
+ids:
+  pattern: ^UBOOT-(?:UR|SWS|AT|IT)-[0-9]{3}$|^UBOOT-(?:SR|SDD|UT|ST)-(?:BOOT|ENV|HW|SEC|ERR|DRV|MEM|IMG)-[0-9]{3}$
+  example: UBOOT-UR-001
+code_roots: []
+output_names:
+  User-Requirements: S1.SOVRA_EVT_UBOOT_SW_User_Requirement
+  System-Requirements: S2.SOVRA_EVT_UBOOT_SW_System_Requirement
+  SW-Software-Spec: S3.SOVRA_EVT_UBOOT_SW_Software_Spec
+  SW-Software-Detailed-Design: S4.SOVRA_EVT_UBOOT_SW_Software_Detail_Design
+  Acceptance-Test-Specification: T1.SOVRA_EVT_UBOOT_SW_Acceptance_Test
+  System-Test-Specification: T2.SOVRA_EVT_UBOOT_SW_System_Test
+  Integration-Test-Specification: T3.SOVRA_EVT_UBOOT_SW_Integration_Test
+  Unit-Test-Specification: T4.SOVRA_EVT_UBOOT_SW_Unit_Test
+output_subdirs:
+  URS: spec
+  SRS: spec
+  SAD: spec
+  DDS: spec
+  UTS: test
+  ITS: test
+  STS: test
+  ATS: test
+readme_documents:
+  SW_User_Requirement:
+    doc_type: URS
+    doc_name: User-Requirements
+    title: ĐẶC TẢ YÊU CẦU NGƯỜI DÙNG U-BOOT
+  SW_System_Requirement:
+    doc_type: SRS
+    doc_name: System-Requirements
+  SW_Software_Design:
+    doc_type: SAD
+    doc_name: SW-Software-Spec
+  SW_Detail_Design:
+    doc_type: DDS
+    doc_name: SW-Software-Detailed-Design
+    title: THIẾT KẾ CHI TIẾT PHẦN MỀM U-BOOT
+  SW_Acceptance_Test:
+    doc_type: ATS
+    doc_name: Acceptance-Test-Specification
+  SW_System_Test:
+    doc_type: STS
+    doc_name: System-Test-Specification
+  SW_Integration_Test:
+    doc_type: ITS
+    doc_name: Integration-Test-Specification
+    title: ĐẶC TẢ KIỂM THỬ TÍCH HỢP U-BOOT
+  SW_Unit_Test:
+    doc_type: UTS
+    doc_name: Unit-Test-Specification
+    title: ĐẶC TẢ KIỂM THỬ ĐƠN VỊ U-BOOT
+approvers:
+  prepared: Nguyễn Đăng Khoa
+  reviewed: ''
+  approved: ''
+end_mark: false
+acronym_ok: [BLOCKED, NOT, RUN, MANUAL, AUTOMATED, HOST, XML, JSON, WFI, IRQ, MMIO, CS, I2C, EEPROM, NET, DTS, DTB, CMD, READY, STATUS, ERROR, BUSY, ACK, NACK, HEAD, ITB, ITS, README, TBD, PASS, FAIL, ABI, API, BOOT, VIETTEL, PDF, DOCX, CPU, MMU, SV39, DDR, SHA, SOC, JTAG, HW, SW, AD, DD, SR, UR, AT, ST, IT, UT, SWS, SDD, ENV, DRV, MEM, IMG, SEC, ERR, THU, CHI, GSIM, FPGA, CI, CICD, ICD, EVT, RSC, CRC32, CSU, OK, ID, KIB, MIB, ENVA, ENVB, REPORT, VERIFY, START, IDLE, DENY, ALLOW, INITRD, KERNEL, OPENSBI, UBOOT, OTP, ADDR, HDSD, INFO, MANIFEST, SIGNATURE, ROLLBACK, RANGE, STATE, DENIED, REQUEST, UNSUPPORTED, LIFECYCLE, INTERNAL, NPU, LPU, DSP, HI, LO]

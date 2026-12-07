@@ -1,0 +1,331 @@
+# techdocs base glossary. Policy: technical terms stay in English; prose is Vietnamese.
+# `avoid` lists Vietnamese renderings that read as awkward translations; lint reports them
+# (avoid_level: error blocks the build, warning only reports). A project glossary file can
+# override any entry by repeating its `term`.
+
+# ---------------------------------------------------------------- memory / cache / bus
+- term: flush
+  aliases: [flushes, flushed, flushing]
+  definition_vi: "Ghi các cache line bẩn (dirty) từ cache xuống bộ nhớ dưới để bên khác đọc được dữ liệu mới."
+  definition_en: "Write dirty cache lines back to the next memory level so another agent sees the data."
+  avoid: ["xả", "xả cache", "xả L2", "chờ xả"]
+- term: invalidate
+  aliases: [invalidates, invalidated, invalidation]
+  definition_vi: "Huỷ bản sao trong cache để lần đọc sau lấy dữ liệu mới từ bộ nhớ."
+  definition_en: "Drop cached copies so the next read fetches fresh data from memory."
+  avoid: ["vô hiệu", "vô hiệu hoá", "vô hiệu hóa", "làm mất hiệu lực"]
+- term: cache line
+  aliases: [cache lines]
+  definition_vi: "Đơn vị nhỏ nhất mà cache quản lý."
+  definition_en: "Smallest unit a cache manages."
+  avoid: ["dòng cache", "dòng bộ đệm"]
+  avoid_level: warning
+- term: coherence
+  aliases: [coherent, non-coherent, cache coherence]
+  definition_vi: "Tính chất mọi bên truy cập đều thấy cùng một giá trị cho một địa chỉ."
+  definition_en: "Property that all agents observe the same value for an address."
+  avoid: ["nhất quán bộ nhớ đệm", "đồng nhất cache", "kết dính"]
+  avoid_level: warning
+- term: MMIO
+  definition_vi: "Memory-mapped I/O: thanh ghi thiết bị truy cập như ô nhớ."
+  definition_en: "Memory-mapped I/O: device registers accessed as memory."
+- term: DMA
+  definition_vi: "Direct Memory Access: thiết bị tự chép dữ liệu với bộ nhớ, không qua CPU."
+  definition_en: "Direct Memory Access."
+- term: fence
+  aliases: [fences, memory fence]
+  definition_vi: "Lệnh bảo đảm thứ tự các truy cập bộ nhớ/IO trước và sau nó."
+  definition_en: "Instruction that orders memory/IO accesses before and after it."
+  avoid: ["hàng rào", "hàng rào bộ nhớ"]
+  avoid_level: warning
+- term: barrier
+  definition_vi: "Điểm đồng bộ: mọi thao tác trước đó phải hoàn tất trước khi đi tiếp."
+  definition_en: "Synchronisation point: earlier operations complete before continuing."
+  avoid: ["rào chắn"]
+  avoid_level: warning
+- term: scratchpad
+  aliases: [scratch]
+  definition_vi: "Vùng nhớ tạm do FW quản lý để chứa tensor trung gian."
+  definition_en: "Firmware-managed temporary memory for intermediate tensors."
+  avoid: ["vùng nháp", "bộ nhớ nháp"]
+  avoid_level: warning
+- term: shadow
+  definition_vi: "Bản sao (ví dụ status block) được cập nhật song song với bản gốc."
+  definition_en: "Copy (e.g. of a status block) kept in step with the original."
+  avoid: ["bóng"]
+  avoid_level: warning
+
+# ---------------------------------------------------------------- host ↔ device communication
+- term: doorbell
+  definition_vi: "Thanh ghi mà một bên ghi vào để báo bên kia có việc mới."
+  definition_en: "Register written by one side to notify the other side of new work."
+  avoid: ["chuông", "chuông cửa"]
+- term: mailbox
+  definition_vi: "Vùng nhớ hoặc thanh ghi dùng để trao đổi message giữa hai bộ xử lý."
+  definition_en: "Memory or registers used to exchange messages between processors."
+  avoid: ["hộp thư"]
+- term: ring
+  aliases: [ring buffer, rings]
+  definition_vi: "Bộ đệm vòng gồm các slot cố định, chỉ số producer/consumer tăng đơn điệu."
+  definition_en: "Circular buffer of fixed slots with monotonic producer/consumer indices."
+  avoid: ["vòng đệm", "bộ đệm vòng"]
+- term: queue
+  aliases: [queues, queue depth]
+  definition_vi: "Hàng chờ xử lý theo thứ tự FIFO."
+  definition_en: "First-in first-out list of pending work."
+  avoid: ["hàng đợi"]
+  avoid_level: warning
+- term: slot
+  aliases: [slots]
+  definition_vi: "Một ô cố định trong ring hoặc bảng."
+  definition_en: "One fixed entry of a ring or table."
+  avoid: ["ô coop", "ô nhớ"]
+  avoid_level: warning
+- term: producer index
+  aliases: [consumer index, producer, consumer]
+  definition_vi: "Chỉ số do bên ghi (producer) hoặc bên đọc (consumer) của ring cập nhật."
+  definition_en: "Index updated by the writing (producer) or reading (consumer) side of a ring."
+  avoid: ["chỉ số ghi", "chỉ số đọc"]
+  avoid_level: warning
+- term: IRQ
+  aliases: [interrupt, interrupts]
+  definition_vi: "Interrupt request: tín hiệu ngắt gửi tới bộ xử lý."
+  definition_en: "Interrupt request."
+  avoid: ["ngắt"]
+  avoid_level: warning
+- term: handle
+  aliases: [handles]
+  definition_vi: "Giá trị định danh một tài nguyên (ví dụ model đã nạp, buffer), do bên quản lý tài nguyên cấp."
+  definition_en: "Opaque identifier of a resource (e.g. a loaded model)."
+  avoid: ["tay cầm"]
+- term: blob
+  definition_vi: "File nhị phân đóng gói (ví dụ model đã biên dịch) mà FW đọc trực tiếp."
+  definition_en: "Packed binary (e.g. a compiled model) consumed as-is by the firmware."
+  avoid: ["khối nhị phân"]
+  avoid_level: warning
+- term: overhead
+  definition_vi: "Phần thời gian/tài nguyên tốn thêm ngoài công việc chính."
+  definition_en: "Extra time or resources beyond the useful work."
+  avoid: ["chi phí quản lý"]
+  avoid_level: warning
+- term: driver
+  definition_vi: "Phần mềm phía host điều khiển một thiết bị."
+  definition_en: "Host software that controls a device."
+  avoid: ["trình điều khiển"]
+  avoid_level: warning
+
+# ---------------------------------------------------------------- firmware / processor
+- term: firmware
+  aliases: [FW]
+  definition_vi: "Phần mềm chạy trực tiếp trên bộ xử lý nhúng của thiết bị."
+  definition_en: "Software running directly on a device's embedded processor."
+  avoid: ["phần sụn"]
+- term: bare-metal
+  definition_vi: "Chạy trực tiếp trên phần cứng, không có hệ điều hành."
+  definition_en: "Running directly on hardware without an operating system."
+- term: hart
+  aliases: [harts]
+  definition_vi: "Hardware thread trong RISC-V: một ngữ cảnh thực thi phần cứng, có PC và bộ thanh ghi riêng."
+  definition_en: "RISC-V hardware thread."
+  avoid: ["luồng phần cứng"]
+  avoid_level: warning
+- term: trap
+  aliases: [traps]
+  definition_vi: "Chuyển điều khiển sang trap handler do exception hoặc interrupt."
+  definition_en: "Transfer of control to the trap handler on an exception or interrupt."
+  avoid: ["bẫy"]
+- term: warm restart
+  definition_vi: "Khởi động lại phần mềm FW mà không nạp lại ảnh FW hay bitstream."
+  definition_en: "Restart of the firmware without reloading its image or the bitstream."
+  avoid: ["khởi động lại ấm", "khởi động ấm"]
+- term: soft reset
+  definition_vi: "Lệnh đưa FW về trạng thái ban đầu, không còn model nào, mà không reset phần cứng."
+  definition_en: "Command that returns the firmware to its initial state, with no model loaded, without a hardware reset."
+  avoid: ["khởi động mềm", "reset mềm"]
+- term: cold boot
+  definition_vi: "Khởi động từ trạng thái phần cứng vừa được nạp/cấp nguồn."
+  definition_en: "Start from freshly programmed or powered hardware."
+  avoid: ["khởi động lạnh"]
+- term: heartbeat
+  definition_vi: "Bộ đếm FW tăng định kỳ để host biết FW còn chạy."
+  definition_en: "Counter the firmware advances periodically to show it is alive."
+  avoid: ["nhịp tim"]
+- term: watchdog
+  definition_vi: "Bộ định thời phát hiện phần mềm bị treo."
+  definition_en: "Timer that detects hung software."
+  avoid: ["chó canh", "chó giữ nhà"]
+- term: stream
+  aliases: [streams]
+  definition_vi: "Chuỗi lệnh mà một hart thực thi tuần tự."
+  definition_en: "Sequence of commands executed in order by one hart."
+  avoid: ["luồng"]
+  avoid_level: warning
+- term: epoch
+  definition_vi: "Số thế hệ tăng đơn điệu để phân biệt các lần chạy."
+  definition_en: "Monotonic generation number that separates runs."
+  avoid: ["kỷ nguyên"]
+- term: HAL
+  definition_vi: "Hardware Abstraction Layer: lớp che chi tiết phần cứng khỏi phần còn lại của FW."
+  definition_en: "Hardware Abstraction Layer."
+- term: ABI
+  definition_vi: "Application Binary Interface: bố cục nhị phân (struct, mã lỗi) hai bên dùng chung."
+  definition_en: "Application Binary Interface."
+- term: API
+  definition_vi: "Application Programming Interface."
+  definition_en: "Application Programming Interface."
+- term: tile
+  aliases: [tiles, tiling]
+  definition_vi: "Phần nhỏ của một phép tính được chia ra để vừa bộ nhớ của accelerator."
+  definition_en: "Piece of a computation sized to fit accelerator memory."
+  avoid: ["ô gạch"]
+  avoid_level: warning
+
+# ---------------------------------------------------------------- verification
+- term: golden
+  aliases: [golden reference, golden model]
+  definition_vi: "Kết quả tham chiếu đã được xác nhận dùng để so sánh output."
+  definition_en: "Validated reference result outputs are compared against."
+  avoid: ["mẫu vàng", "tham chiếu vàng"]
+- term: bit-exact
+  definition_vi: "Trùng khớp từng bit với tham chiếu."
+  definition_en: "Identical to the reference in every bit."
+  avoid: ["khớp từng bit", "chính xác từng bit"]
+  avoid_level: warning
+- term: poison
+  aliases: [poison pattern, poisoned]
+  definition_vi: "Ghi trước một mẫu đã biết (ví dụ 0x6F) vào buffer để phát hiện vùng không được ghi."
+  definition_en: "Pre-fill a buffer with a known pattern to detect unwritten areas."
+  avoid: ["đầu độc", "đầu độc bộ nhớ"]
+- term: negative control
+  definition_vi: "Phép thử không kích hoạt gì để chứng minh hệ không tự tạo ra kết quả."
+  definition_en: "Run with no stimulus to show the system does not produce results on its own."
+  avoid: ["đối chứng âm"]
+- term: deterministic
+  definition_vi: "Cùng đầu vào luôn cho cùng đầu ra."
+  definition_en: "Same inputs always give the same outputs."
+  avoid: ["tất định"]
+- term: fingerprint
+  definition_vi: "Giá trị băm hoặc mẫu nhỏ đặc trưng cho một nội dung."
+  definition_en: "Hash or small sample characterising some content."
+  avoid: ["dấu vân tay"]
+- term: grader
+  aliases: [grading]
+  definition_vi: "Script đọc log/kết quả và quyết định PASS/FAIL."
+  definition_en: "Script that reads logs/results and decides PASS/FAIL."
+  avoid: ["bộ chấm", "bộ chấm điểm"]
+- term: test harness
+  aliases: [harness]
+  definition_vi: "Khung chạy test: dựng môi trường, gọi code cần test, thu kết quả."
+  definition_en: "Framework that sets up, drives and observes the code under test."
+  avoid: ["bộ khai thác"]
+- term: stub
+  aliases: [stubs, mock]
+  definition_vi: "Bản thay thế đơn giản của một module để cô lập phần cần test."
+  definition_en: "Simplified stand-in for a module used to isolate the code under test."
+  avoid: ["hàm giả"]
+  avoid_level: warning
+- term: unit test
+  aliases: [UT]
+  definition_vi: "Test từng đơn vị code (hàm/module) độc lập."
+  definition_en: "Test of an individual code unit."
+  avoid: ["kiểm thử đơn vị"]
+  avoid_level: warning
+- term: integration test
+  aliases: [IT]
+  definition_vi: "Test sự phối hợp giữa các thành phần qua giao diện."
+  definition_en: "Test of components working together through their interfaces."
+  avoid: ["kiểm thử tích hợp"]
+  avoid_level: warning
+- term: system test
+  aliases: [ST]
+  definition_vi: "Test toàn hệ trên môi trường đích so với yêu cầu hệ thống."
+  definition_en: "Test of the complete system on the target against system requirements."
+  avoid: ["kiểm thử hệ thống"]
+  avoid_level: warning
+- term: test case
+  aliases: [test cases]
+  definition_vi: "Một kịch bản test có điều kiện trước, các bước và kết quả mong đợi."
+  definition_en: "One test scenario with preconditions, steps and expected result."
+  avoid: ["ca kiểm thử", "trường hợp kiểm thử"]
+  avoid_level: warning
+- term: coverage
+  definition_vi: "Tỉ lệ code/yêu cầu được test chạy tới."
+  definition_en: "Share of code or requirements exercised by tests."
+  avoid: ["độ phủ"]
+  avoid_level: warning
+- term: regression
+  definition_vi: "Chạy lại bộ test để phát hiện lỗi mới do thay đổi gây ra."
+  definition_en: "Re-running tests to catch breakage introduced by a change."
+  avoid: ["hồi quy"]
+  avoid_level: warning
+- term: waiver
+  definition_vi: "Chấp thuận có ghi nhận cho một sai lệch so với yêu cầu."
+  definition_en: "Recorded acceptance of a deviation from a requirement."
+  avoid: ["miễn trừ"]
+  avoid_level: warning
+- term: traceability
+  definition_vi: "Liên kết hai chiều giữa yêu cầu, thiết kế, code và test."
+  definition_en: "Bidirectional links between requirements, design, code and tests."
+- term: baseline
+  definition_vi: "Phiên bản đã phê duyệt dùng làm mốc cho thay đổi sau."
+  definition_en: "Approved version used as the reference for later changes."
+  avoid: ["đường cơ sở"]
+- term: artifact
+  aliases: [artifacts]
+  definition_vi: "Sản phẩm của quy trình: file build, ELF, bitstream, log, tài liệu."
+  definition_en: "Product of a process: build file, ELF, bitstream, log, document."
+  avoid: ["tạo phẩm"]
+- term: bitstream
+  definition_vi: "File cấu hình nạp vào FPGA."
+  definition_en: "FPGA configuration file."
+  avoid: ["dòng bit"]
+
+# ---------------------------------------------------------------- acronyms (no avoid list)
+- {term: CPU, definition_vi: "Central Processing Unit.", definition_en: "Central Processing Unit."}
+- {term: NPU, definition_vi: "Neural Processing Unit: bộ tăng tốc tính toán mạng nơ-ron.", definition_en: "Neural Processing Unit."}
+- {term: SoC, definition_vi: "System on Chip.", definition_en: "System on Chip."}
+- {term: NoC, definition_vi: "Network on Chip.", definition_en: "Network on Chip."}
+- {term: FPGA, definition_vi: "Field-Programmable Gate Array.", definition_en: "Field-Programmable Gate Array."}
+- {term: ASIC, definition_vi: "Application-Specific Integrated Circuit.", definition_en: "Application-Specific Integrated Circuit."}
+- {term: RTL, definition_vi: "Register-Transfer Level: mô tả phần cứng ở mức thanh ghi.", definition_en: "Register-Transfer Level."}
+- {term: JTAG, definition_vi: "Giao diện debug/nạp theo chuẩn IEEE 1149.1.", definition_en: "IEEE 1149.1 debug/programming interface."}
+- {term: UART, definition_vi: "Universal Asynchronous Receiver-Transmitter (cổng serial).", definition_en: "Universal Asynchronous Receiver-Transmitter."}
+- {term: DRAM, definition_vi: "Dynamic RAM.", definition_en: "Dynamic RAM."}
+- {term: DDR, definition_vi: "Double Data Rate DRAM.", definition_en: "Double Data Rate DRAM."}
+- {term: L2, definition_vi: "Cache cấp 2.", definition_en: "Level-2 cache."}
+- {term: CRC, aliases: [CRC32], definition_vi: "Cyclic Redundancy Check: mã kiểm tra toàn vẹn dữ liệu.", definition_en: "Cyclic Redundancy Check."}
+- {term: SHA-256, definition_vi: "Hàm băm mật mã 256 bit, dùng để định danh artifact.", definition_en: "256-bit cryptographic hash used to identify artifacts."}
+- {term: ELF, definition_vi: "Executable and Linkable Format.", definition_en: "Executable and Linkable Format."}
+- {term: HW, definition_vi: "Hardware (phần cứng).", definition_en: "Hardware."}
+- {term: SW, definition_vi: "Software (phần mềm).", definition_en: "Software."}
+- {term: IP, aliases: [IP core], definition_vi: "Khối thiết kế phần cứng tái sử dụng (IP core).", definition_en: "Reusable hardware design block."}
+- {term: ISA, definition_vi: "Instruction Set Architecture.", definition_en: "Instruction Set Architecture."}
+- {term: RISC-V, definition_vi: "Kiến trúc tập lệnh mở RISC-V.", definition_en: "Open RISC-V instruction set architecture."}
+- {term: AXI, definition_vi: "Giao thức bus AMBA AXI.", definition_en: "AMBA AXI bus protocol."}
+- {term: FIFO, definition_vi: "First In, First Out.", definition_en: "First In, First Out."}
+- {term: EVT, definition_vi: "Engineering Validation Test (giai đoạn sản phẩm).", definition_en: "Engineering Validation Test stage."}
+- {term: DVT, definition_vi: "Design Validation Test (giai đoạn sản phẩm).", definition_en: "Design Validation Test stage."}
+- {term: URS, definition_vi: "User Requirements Specification.", definition_en: "User Requirements Specification."}
+- {term: SRS, definition_vi: "System Requirements Specification.", definition_en: "System Requirements Specification."}
+- {term: SAD, definition_vi: "Software Design Document.", definition_en: "Software Design Document."}
+- {term: DDS, definition_vi: "Detailed Design Specification.", definition_en: "Detailed Design Specification."}
+- {term: ICD, definition_vi: "Interface Control Document.", definition_en: "Interface Control Document."}
+- {term: UTS, definition_vi: "Unit Test Specification.", definition_en: "Unit Test Specification."}
+- {term: ITS, definition_vi: "Integration Test Specification.", definition_en: "Integration Test Specification."}
+- {term: STS, definition_vi: "System Test Specification.", definition_en: "System Test Specification."}
+- {term: STR, definition_vi: "System Test Report.", definition_en: "System Test Report."}
+- {term: RTM, definition_vi: "Requirement Traceability Matrix.", definition_en: "Requirement Traceability Matrix."}
+- {term: UR, definition_vi: "User Requirement (yêu cầu người dùng).", definition_en: "User Requirement."}
+- {term: SR, definition_vi: "System Requirement (yêu cầu hệ thống).", definition_en: "System Requirement."}
+- {term: SD, definition_vi: "System Design item (mục thiết kế hệ thống).", definition_en: "System Design item."}
+- {term: DD, definition_vi: "Detailed Design item (mục thiết kế chi tiết).", definition_en: "Detailed Design item."}
+- {term: PASS, aliases: [FAIL], definition_vi: "Kết quả đạt của một test. FAIL là không đạt.", definition_en: "Test verdict: passed (FAIL: failed)."}
+- {term: CI, definition_vi: "Continuous Integration.", definition_en: "Continuous Integration."}
+- {term: SCM, definition_vi: "Source Configuration Management (Git).", definition_en: "Source Configuration Management."}
+- {term: YAML, definition_vi: "Định dạng dữ liệu văn bản dùng làm nguồn tài liệu.", definition_en: "Text data format used for document sources."}
+- {term: PDF, definition_vi: "Portable Document Format.", definition_en: "Portable Document Format."}
+- {term: IPC, definition_vi: "Inter-Processor Communication: kênh trao đổi message giữa host và thiết bị.", definition_en: "Inter-Processor Communication."}
+- {term: PC, definition_vi: "Máy tính phát triển (host PC).", definition_en: "Personal computer / development host."}
+- {term: TOC, definition_vi: "Table of contents.", definition_en: "Table of contents."}
+- {term: IO, aliases: [I/O], definition_vi: "Input/Output: dữ liệu vào/ra.", definition_en: "Input/Output."}
+- {term: SSH, definition_vi: "Secure Shell: giao thức đăng nhập/điều khiển máy từ xa.", definition_en: "Secure Shell."}

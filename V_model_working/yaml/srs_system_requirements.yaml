@@ -1,0 +1,773 @@
+doc_type: SRS
+doc_name: System-Requirements
+title: ĐẶC TẢ YÊU CẦU HỆ THỐNG U-BOOT
+version: V0.1
+status: Draft
+date: '2026-11-26'
+item_fields:
+- - description
+  - Phát biểu
+- - derives
+  - Dẫn xuất từ
+- - verification_method
+  - Phương pháp kiểm
+- - acceptance_criteria
+  - Tiêu chí đạt
+approvals:
+  prepared:
+    name: Nguyễn Đăng Khoa
+    date: '2026-11-26'
+  reviewed:
+    name: ''
+    date: ''
+  approved:
+    name: ''
+    date: ''
+history:
+- version: V0.1
+  date: '2026-11-26'
+  author: Nguyễn Đăng Khoa
+  change: Tạo mới tài liệu thiết kế U-boot theo chuẩn V-model
+sections:
+- heading: Giới thiệu
+  role: introduction
+  body:
+  - p: Các liên kết phân rã và tiêu chí kiểm chứng thuộc bản dự thảo và cần được review trước khi phát hành.
+  - p: Phiên bản thiết kế đang xét là U-Boot v2024.01 cho nền tảng SOVRA. Tài liệu này mô tả yêu cầu, thiết kế và
+      cách kiểm chứng; không coi các test case là kết quả đã thực thi.
+- heading: Bối cảnh hệ thống
+  role: context
+  body:
+  - figure:
+      id: system_context
+      src: s2_1.png
+      caption: U-Boot trong hệ thống SOVRA theo thiết kế secure boot
+      width: 16.0
+  - p: U-Boot là bootloader S-mode nằm giữa OpenSBI và Linux trên board Viettel SOVRA Rocket. OpenSBI chuyển quyền
+      điều khiển cùng hart ID và con trỏ FDT. Theo thiết kế secure boot, U-Boot khởi tạo console, Environment và
+      driver mailbox, gửi REPORT_STAGE_COMPLETE(3) cho RoT-FW trước mọi giao dịch khác, nạp file FIT đã ký RoT từ
+      PS QSPI vào DDR, yêu cầu RoT xác thực toàn bộ file rồi mới gọi `bootm`. Khi RoT không trả PASS, U-Boot dừng
+      boot và báo lỗi, không fallback sang image khác.
+  - table:
+      id: system_context_boundary
+      caption: Ranh giới và đầu vào đầu ra của U-Boot trong hệ thống SOVRA
+      cols:
+      - Thành phần
+      - Vai trò đối với U-Boot
+      - Bằng chứng/giới hạn
+      widths:
+      - 4.0
+      - 7.0
+      - 5.0
+      rows:
+      - - OpenSBI
+        - Cung cấp hart ID, FDT pointer và quyền điều khiển ban đầu ở step 3.
+        - Hợp đồng handoff a0, a1 đã có trong baseline.
+      - - RoT-FW
+        - Nhận REPORT(3), trả boot state, xác thực file FIT đã ký qua VERIFY_IMAGE và khóa vùng nhớ theo policy.
+        - Chưa tích hợp vào baseline; RoT-FW hiện còn giới hạn image 64 KiB và window DDR.
+      - - U-Boot
+        - Khởi tạo profile, chọn boot policy, gọi RoT, nạp FIT và thực hiện handoff bằng `bootm`.
+        - Đường raw QSPI có baseline, xem hình baseline ngay sau bảng; RoT client, FIT runtime, eMMC, network vẫn
+          BLOCKED/TBD.
+      - - PS QSPI, SPI NOR
+        - PS QSPI chứa `linux.itb.signed`; SPI NOR chứa Environment redundant.
+        - Vị trí file FIT trên QSPI là TBD_PRODUCT; bus/CS đối chiếu config và Device Tree đúng board revision.
+      - - DDR
+        - Chứa file FIT tại `fit_addr - region_len`; RoT đọc qua DMA khi xác thực.
+        - U-Boot phải đẩy D-cache ra DDR trước VERIFY_IMAGE và không ghi vùng FIT tới khi `bootm` copy xong.
+      - - Linux
+        - Nhận Kernel, DTB, initramfs từ FIT đã xác thực và boot hart ID sau handoff.
+        - Linux boot thành công chỉ được kết luận bằng bằng chứng runtime trên đúng board.
+  - figure:
+      id: system_baseline
+      src: s2_2.png
+      caption: 'Baseline hiện tại của U-Boot: boot raw QSPI bằng cp.b và booti'
+      width: 16.0
+  - p: 'Baseline hiện tại trong SW_U-boot chỉ có đường raw QSPI: `bootcmd_qspi` chạy `boot_qspi`, kiểm DTB, magic
+      của Linux Image và kích thước initramfs ngay trên aperture PS QSPI, copy ba artifact vào DDR bằng `cp.b` rồi
+      gọi `booti`. Đường này không gọi RoT, không dùng FIT và không kiểm chữ ký; khi thiếu nguồn hoặc `booti` trả
+      về, `boot_fail` in lỗi và giữ quyền ở console. Baseline là điểm xuất phát để phát triển, không phải profile
+      sản phẩm.'
+- heading: Yêu cầu hệ thống
+  role: requirements
+  body:
+  - p: Mỗi yêu cầu có tên, phát biểu, nguồn dẫn xuất, phương pháp kiểm và tiêu chí đạt riêng. Tiêu chí đạt nêu giá
+      trị hoặc điều kiện quan sát được; giá trị phụ thuộc phần cứng hoặc sản phẩm chưa chốt được ghi TBD_HW hoặc
+      TBD_PRODUCT.
+  - table:
+      id: sr_id_catalog
+      caption: Danh mục yêu cầu hệ thống
+      cols:
+      - Mã
+      - Tên yêu cầu
+      - Phát biểu
+      - Dẫn xuất từ
+      widths:
+      - 2.8
+      - 3.8
+      - 7.0
+      - 2.9
+      rows:
+      - - UBOOT-SR-BOOT-001
+        - Nhận quyền điều khiển từ OpenSBI
+        - Khi OpenSBI bàn giao, U-Boot phải nhận boot hart ID trong a0, con trỏ FDT trong a1 và bắt đầu thực thi
+          ở S-mode; thông tin bàn giao không hợp lệ phải được phát hiện trước khi sử dụng.
+        - UBOOT-UR-001
+      - - UBOOT-SR-BOOT-002
+        - Khởi tạo thành phần phục vụ khởi động
+        - Trước khi đọc boot artifact, U-Boot phải khởi tạo console, Environment và các driver thuộc boot profile
+          được chọn; lỗi khởi tạo bắt buộc phải chặn đường boot phụ thuộc vào thành phần đó.
+        - UBOOT-UR-001
+      - - UBOOT-SR-BOOT-003
+        - Đọc boot artifact raw từ PS QSPI trong profile phát triển
+        - Trong profile phát triển raw QSPI, U-Boot phải đọc DTB, Linux Image và initramfs từ các vùng PS QSPI đã
+          định nghĩa; lỗi truy cập hoặc metadata không hợp lệ phải chặn handoff. Profile này không phải bootflow
+          sản phẩm.
+        - UBOOT-UR-001
+      - - UBOOT-SR-BOOT-004
+        - Đọc boot artifact từ eMMC
+        - Khi hỗ trợ khởi động từ eMMC, U-Boot phải khởi tạo eMMC controller, truy cập đúng partition và đọc các
+          thành phần cần thiết để khởi động Linux.
+        - UBOOT-UR-002
+      - - UBOOT-SR-BOOT-005
+        - Tải dữ liệu qua Ethernet trong chế độ phát triển
+        - Trong chế độ phát triển, U-Boot phải hỗ trợ tải dữ liệu qua Ethernet phục vụ kiểm thử và gỡ lỗi. Chức
+          năng này không được sử dụng làm nguồn khởi động của sản phẩm.
+        - UBOOT-UR-003
+      - - UBOOT-SR-BOOT-006
+        - Kiểm tra vùng nhớ đích của artifact
+        - U-Boot phải kiểm tra địa chỉ, kích thước và giới hạn vùng nhớ của các thành phần khởi động trước khi sử
+          dụng trong DDR, bảo đảm không xảy ra tràn địa chỉ hoặc chồng lấn với các vùng nhớ được bảo vệ.
+        - UBOOT-UR-001, UBOOT-UR-002
+      - - UBOOT-SR-BOOT-007
+        - Bàn giao quyền điều khiển cho Linux
+        - Trước khi chuyển quyền điều khiển cho Linux, U-Boot phải chuẩn bị FDT, bootargs và thông tin initramfs,
+          đồng thời truyền boot hart ID và địa chỉ FDT theo quy ước khởi động RISC-V.
+        - UBOOT-UR-001, UBOOT-UR-002
+      - - UBOOT-SR-BOOT-008
+        - Khởi động FIT bằng bootm trong profile sản phẩm
+        - Trong profile sản phẩm, U-Boot phải khởi động Linux từ FIT image bằng bootm sau khi RoT xác thực toàn
+          bộ file FIT; raw Image bằng booti chỉ dùng trong profile phát triển và không là fallback của profile sản
+          phẩm.
+        - UBOOT-UR-001, UBOOT-UR-002, UBOOT-UR-006
+      - - UBOOT-SR-ENV-001
+        - Chọn boot source và profile theo allowlist
+        - U-Boot phải chọn boot source/profile chỉ từ tập giá trị được boot policy cho phép; giá trị Environment
+          ngoài tập cho phép không được làm thay đổi policy.
+        - UBOOT-UR-001, UBOOT-UR-003, UBOOT-UR-005
+      - - UBOOT-SR-ENV-002
+        - Giới hạn cập nhật biến Environment
+        - U-Boot phải đọc và chỉ cho phép cập nhật các biến Environment thuộc danh sách và quyền đã định nghĩa;
+          dữ liệu không hợp lệ phải bị từ chối hoặc thay bằng giá trị mặc định đã duyệt.
+        - UBOOT-UR-005
+      - - UBOOT-SR-ENV-003
+        - Lưu Environment đúng thiết bị và offset
+        - Khi lưu Environment, U-Boot phải ghi đúng thiết bị SPI NOR, bus/chip-select, offset và cơ chế redundant
+          đã cấu hình; sau reset phải đọc lại được bản Environment hợp lệ.
+        - UBOOT-UR-005
+      - - UBOOT-SR-ENV-004
+        - Kiểm tra Environment trước khi sử dụng
+        - Trước khi sử dụng, U-Boot phải kiểm tra CRC, trạng thái và miền giá trị của các biến Environment; dữ liệu
+          không hợp lệ phải bị từ chối hoặc thay bằng giá trị mặc định đã duyệt.
+        - UBOOT-UR-005
+      - - UBOOT-SR-ENV-005
+        - Fallback chỉ theo boot policy
+        - U-Boot chỉ được fallback sang profile hoặc artifact khác khi profile hiện tại thất bại và chính sách boot
+          cho phép rõ ràng; không được tự ý đổi source.
+        - UBOOT-UR-007
+      - - UBOOT-SR-ENV-006
+        - Cập nhật firmware có kiểm tra và đọc lại
+        - Trong profile phát triển có quyền cập nhật, U-Boot phải kiểm loại image, hash, kích thước và vùng đích
+          trước khi erase/write; sau ghi phải đọc lại và so hash. Lỗi giữa chừng không được đánh dấu bản mới là
+          hợp lệ và phải giữ đường recovery được duyệt.
+        - UBOOT-UR-004
+      - - UBOOT-SR-HW-001
+        - Boot log và lệnh tương tác qua UART
+        - Trong chế độ debug, U-Boot phải xuất boot log qua UART để quan sát tiến trình và chỉ nhận lệnh tương tác
+          khi chế độ/quyền debug cho phép.
+        - UBOOT-UR-001
+      - - UBOOT-SR-HW-002
+        - Giao tiếp PS QSPI và SPI NOR
+        - U-Boot phải giao tiếp được với QSPI để đọc boot artifact từ PS QSPI và lưu/đọc được Environment trên SPI
+          NOR bằng đúng bus/chip-select đã cấu hình.
+        - UBOOT-UR-001, UBOOT-UR-004, UBOOT-UR-005
+      - - UBOOT-SR-HW-003
+        - Giao tiếp eMMC
+        - U-Boot phải giao tiếp được với eMMC theo controller, Device Tree, partition và driver được cấu hình.
+        - UBOOT-UR-002, UBOOT-UR-004
+      - - UBOOT-SR-HW-004
+        - Đọc MAC address từ EEPROM qua I2C
+        - U-Boot phải giao tiếp được với I2C và đọc được MAC address từ EEPROM theo bus, địa chỉ slave và offset
+          đã cấu hình.
+        - UBOOT-UR-003
+      - - UBOOT-SR-HW-005
+        - Giao tiếp CSU qua mailbox và MMIO
+        - 'U-Boot S-mode phải giao tiếp Boot Service RoT qua mailbox 32-bit đơn: đợi BUSY=0, ghi PARAM và ADDR1/ADDR2,
+          barrier, ghi CMD cuối với protocol version 1 và IRQ_EN=0; chờ RSP_READY bằng polling, đọc response và
+          luôn RSP_ACK. Mailbox base và quyền PMP là TBD_HW.'
+        - UBOOT-UR-006
+      - - UBOOT-SR-SEC-001
+        - Gửi yêu cầu xác thực image tới CSU
+        - 'Trong profile secure boot, sau báo stage hợp lệ và trước Linux handoff, U-Boot phải gửi VERIFY_IMAGE
+          (opcode 0x0101) cho image mà profile RoT đang chờ: ADDR1 là địa chỉ header+signature căn 8 byte, ADDR2=0,
+          START=0, core_id=0xFF. RoT lấy load_address, image_size và thuật toán từ header; request không chứa request
+          ID.'
+        - UBOOT-UR-006
+      - - UBOOT-SR-SEC-002
+        - Tiếp tục boot khi CSU xác thực thành công
+        - U-Boot chỉ cho phép Linux handoff khi cùng giao dịch VERIFY_IMAGE có RSP_READY=1, ERROR=0, ERR_CAT=0,
+          WR_REJECT=0, RSP_LEN đúng hợp đồng và info word=0; sau đó ACK, kênh về IDLE và buffer được boot vẫn là
+          buffer đã xác thực. Response VERIFY_IMAGE chỉ có verdict 4 byte, không trả địa chỉ image; địa chỉ load_address
+          và entry_address lấy từ header đã ký và phải đối chiếu với vùng image U-Boot dùng để handoff.
+        - UBOOT-UR-006
+      - - UBOOT-SR-SEC-003
+        - Chặn thực thi image bị CSU từ chối
+        - Mọi response RoT từ chối image hoặc kết quả kiểm chữ ký/rollback thất bại đều chặn booti/bootm và ghi
+          nguyên nhân từ STATUS, ERR_CAT và info; không dùng verdict cũ hoặc tự thử image khác.
+        - UBOOT-UR-006
+      - - UBOOT-SR-SEC-004
+        - Xử lý timeout khi CSU không phản hồi
+        - Mỗi giao dịch RoT có timeout hữu hạn theo profile (TBD_PRODUCT). Timeout trước CMD không gửi request;
+          timeout sau CMD thực hiện ABORT, xử lý response đến đồng thời và ACK nếu cần; dù kênh hồi phục, giao dịch
+          đó vẫn thất bại và không handoff.
+        - UBOOT-UR-006
+      - - UBOOT-SR-SEC-005
+        - Kiểm tra tính hợp lệ của response CSU
+        - U-Boot từ chối response nếu RSP_READY chưa đặt, ERROR/ERR_CAT/WR_REJECT khác 0, RSP_LEN nhỏ hơn 4/không
+          chia hết 4/vượt buffer/khác độ dài opcode, hoặc info khác 0; ACK response lỗi và không xem RSP_LEN là
+          cờ hoàn tất. ABI không có request ID.
+        - UBOOT-UR-006
+      - - UBOOT-SR-SEC-006
+        - Kiểm tra image và metadata trước khi gửi request
+        - Trước CMD, U-Boot kiểm ADDR1 căn 8 byte, header+key+signature và payload nằm trong DDR cho phép, không
+          overflow/overlap, và đưa đúng dữ liệu ra DDR để RoT DMA đọc. RoT, không phải U-Boot, kiểm header 0x40
+          byte, CRC header, chữ ký, key và anti-rollback; image_crc32 tại 0x0C chỉ là thông tin.
+        - UBOOT-UR-006
+      - - UBOOT-SR-SEC-007
+        - Không fallback sang image chưa xác thực
+        - Trong secure boot flow, U-Boot không được fallback sang image chưa xác thực.
+        - UBOOT-UR-006
+      - - UBOOT-SR-SEC-008
+        - Báo cáo hoàn thành boot stage cho RoT
+        - 'U-Boot là stage báo hoàn tất step chứa nó trong boot profile RoT (step 3 với profile SOVRA): REPORT_STAGE_COMPLETE
+          (opcode 0x0105, PARAM[7:0]=step, ADDR1=ADDR2=0) là giao dịch mailbox đầu tiên của U-Boot sau handoff,
+          trước GET_VERSION, GET_BOOT_STATE và VERIFY_IMAGE. Sai step, báo trùng, lỗi response hoặc timeout đều
+          chặn đường secure boot.'
+        - UBOOT-UR-006
+      - - UBOOT-SR-ERR-001
+        - Phát hiện lỗi truy cập boot source
+        - U-Boot phải phát hiện lỗi khi không thể truy cập boot source được lựa chọn.
+        - UBOOT-UR-001, UBOOT-UR-002, UBOOT-UR-004, UBOOT-UR-007
+      - - UBOOT-SR-ERR-002
+        - Phát hiện lỗi tải hoặc phân tích image
+        - U-Boot phải phát hiện lỗi khi không thể tải hoặc phân tích boot image hợp lệ.
+        - UBOOT-UR-001, UBOOT-UR-002, UBOOT-UR-003, UBOOT-UR-004, UBOOT-UR-007
+      - - UBOOT-SR-ERR-003
+        - Cung cấp thông tin lỗi qua UART console
+        - U-Boot phải cung cấp thông tin lỗi qua UART console khi có thể.
+        - UBOOT-UR-005, UBOOT-UR-007
+      - - UBOOT-SR-ERR-004
+        - Ngăn Linux handoff khi điều kiện chưa đạt
+        - U-Boot phải ngăn chặn Linux handoff khi điều kiện boot bắt buộc chưa được đáp ứng.
+        - UBOOT-UR-006, UBOOT-UR-007
+      - - UBOOT-SR-ERR-005
+        - Xử lý timeout của giao tiếp quan trọng
+        - U-Boot phải xử lý timeout của các giao tiếp quan trọng theo chính sách lỗi đã định nghĩa.
+        - UBOOT-UR-006, UBOOT-UR-007
+      - - UBOOT-SR-ERR-006
+        - Vào recovery sau khi hết boot source
+        - Khi mọi boot source thuộc allowlist đã thất bại, U-Boot phải lưu nguyên nhân theo từng nguồn, báo kết
+          quả tổng hợp và chuyển tới recovery đã duyệt; không tự khởi động image chưa xác thực.
+        - UBOOT-UR-007
+- heading: Yêu cầu quá trình khởi động
+  level: 2
+  role: requirements
+  items:
+  - id: UBOOT-SR-BOOT-001
+    title: Nhận quyền điều khiển từ OpenSBI
+    name: Nhận quyền điều khiển từ OpenSBI
+    description: Khi OpenSBI bàn giao, U-Boot phải nhận boot hart ID trong a0, con trỏ FDT trong a1 và bắt đầu thực
+      thi ở S-mode; thông tin bàn giao không hợp lệ phải được phát hiện trước khi sử dụng.
+    category: F
+    derives:
+    - UBOOT-UR-001
+    verification_method: Thực hiện UBOOT-ST-BOOT-001 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Với `a0` là hart ID hợp lệ (0 hoặc 1 theo Device Tree hai hart) và `a1` trỏ tới FDT có
+      magic 0xd00dfeed, U-Boot tới được bước khởi tạo console; FDT pointer null, sai magic hoặc totalsize vượt vùng
+      DDR phải bị phát hiện trước khi dereference và trước khi chạy boot policy, có thông báo trên console.
+  - id: UBOOT-SR-BOOT-002
+    title: Khởi tạo thành phần phục vụ khởi động
+    name: Khởi tạo thành phần phục vụ khởi động
+    description: Trước khi đọc boot artifact, U-Boot phải khởi tạo console, Environment và các driver thuộc boot
+      profile được chọn; lỗi khởi tạo bắt buộc phải chặn đường boot phụ thuộc vào thành phần đó.
+    category: F
+    derives:
+    - UBOOT-UR-001
+    verification_method: Thực hiện UBOOT-ST-BOOT-002 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Trước lần đọc artifact đầu tiên, console, Environment và mọi driver bắt buộc của profile
+      đều báo khởi tạo thành công; nếu một thành phần bắt buộc lỗi thì không được thực hiện bước đọc artifact và
+      phải có mã lỗi trong log.
+  - id: UBOOT-SR-BOOT-003
+    title: Đọc boot artifact raw từ PS QSPI trong profile phát triển
+    name: Đọc boot artifact raw từ PS QSPI trong profile phát triển
+    description: Trong profile phát triển raw QSPI, U-Boot phải đọc DTB, Linux Image và initramfs từ các vùng PS
+      QSPI đã định nghĩa; lỗi truy cập hoặc metadata không hợp lệ phải chặn handoff. Profile này không phải bootflow
+      sản phẩm.
+    category: F
+    derives:
+    - UBOOT-UR-001
+    verification_method: Thực hiện UBOOT-ST-BOOT-003 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Với profile phát triển raw QSPI, DTB tại 0xc0500000, Linux Image tại 0xc0600000 và initramfs
+      tại 0xc1a00000 được đọc đúng byte so với file nguồn; FDT sai magic, Image sai magic 0x05435352 tại offset
+      0x38 hoặc thiếu thuộc tính initrd trong DTB nguồn phải dừng trước handoff với token lỗi tương ứng.
+  - id: UBOOT-SR-BOOT-004
+    title: Đọc boot artifact từ eMMC
+    name: Đọc boot artifact từ eMMC
+    description: Khi hỗ trợ khởi động từ eMMC, U-Boot phải khởi tạo eMMC controller, truy cập đúng partition và
+      đọc các thành phần cần thiết để khởi động Linux.
+    category: F
+    derives:
+    - UBOOT-UR-002
+    verification_method: Thực hiện UBOOT-ST-BOOT-004 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Khi profile bật eMMC, controller được probe, partition được duyệt được mở và ba artifact
+      được đọc với kích thước khớp metadata; lỗi probe, partition sai hoặc đọc block lỗi phải trả mã lỗi và không
+      handoff. Profile hiện hành tắt MMC nên verdict là BLOCKED.
+  - id: UBOOT-SR-BOOT-005
+    title: Tải dữ liệu qua Ethernet trong chế độ phát triển
+    name: Tải dữ liệu qua Ethernet trong chế độ phát triển
+    description: Trong chế độ phát triển, U-Boot phải hỗ trợ tải dữ liệu qua Ethernet phục vụ kiểm thử và gỡ lỗi.
+      Chức năng này không được sử dụng làm nguồn khởi động của sản phẩm.
+    category: F
+    derives:
+    - UBOOT-UR-003
+    verification_method: Thực hiện UBOOT-ST-BOOT-005 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Chỉ trong chế độ phát triển có quyền debug, lệnh tải qua Ethernet nạp được file vào địa
+      chỉ DDR chỉ định với kích thước đúng; `boot_targets` của sản phẩm không chứa network và không có lệnh network
+      trong `distro_bootcmd`. Profile hiện hành tắt NET nên verdict là BLOCKED.
+  - id: UBOOT-SR-BOOT-006
+    title: Kiểm tra vùng nhớ đích của artifact
+    name: Kiểm tra vùng nhớ đích của artifact
+    description: U-Boot phải kiểm tra địa chỉ, kích thước và giới hạn vùng nhớ của các thành phần khởi động trước
+      khi sử dụng trong DDR, bảo đảm không xảy ra tràn địa chỉ hoặc chồng lấn với các vùng nhớ được bảo vệ.
+    category: F
+    derives:
+    - UBOOT-UR-001
+    - UBOOT-UR-002
+    verification_method: Thực hiện UBOOT-ST-BOOT-006 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Với mỗi artifact, khoảng đích được tính theo [start, start + size); phép kiểm phải từ chối
+      overflow, ngoài vùng DDR hoặc giao với vùng đã chiếm dụng trước khi thực hiện copy, đồng thời ghi rõ lỗi kiểm
+      tra.
+  - id: UBOOT-SR-BOOT-007
+    title: Bàn giao quyền điều khiển cho Linux
+    name: Bàn giao quyền điều khiển cho Linux
+    description: Trước khi chuyển quyền điều khiển cho Linux, U-Boot phải chuẩn bị FDT, bootargs và thông tin initramfs,
+      đồng thời truyền boot hart ID và địa chỉ FDT theo quy ước khởi động RISC-V.
+    category: F
+    derives:
+    - UBOOT-UR-001
+    - UBOOT-UR-002
+    verification_method: Thực hiện UBOOT-ST-BOOT-007 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Khi Kernel tại 0x81000000, initramfs tại 0x84000000 với kích thước đã tính và FDT tại 0x82000000
+      đều hợp lệ, lệnh `booti` được gọi đúng tham số và không trả về; nếu thiếu một thành phần hoặc `booti` trả
+      về, log ghi token lỗi và console ở trạng thái U-Boot, không có dòng log Linux.
+  - id: UBOOT-SR-BOOT-008
+    title: Khởi động FIT bằng bootm trong profile sản phẩm
+    name: Khởi động FIT bằng bootm trong profile sản phẩm
+    description: Trong profile sản phẩm, U-Boot phải khởi động Linux từ FIT image bằng bootm sau khi RoT xác thực
+      toàn bộ file FIT; raw Image bằng booti chỉ dùng trong profile phát triển và không là fallback của profile
+      sản phẩm.
+    category: F
+    derives:
+    - UBOOT-UR-001
+    - UBOOT-UR-002
+    - UBOOT-UR-006
+    verification_method: Thực hiện UBOOT-ST-BOOT-008 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Trong profile sản phẩm, bootm chỉ được gọi trên FIT tại fit_addr sau VERIFY_IMAGE PASS,
+      và configuration cùng subimage lấy từ chính vùng đã xác thực. Raw Image chỉ được chuyển tới booti trong profile
+      phát triển khi magic và metadata hợp lệ. Profile chưa có runtime evidence giữ trạng thái NOT RUN.
+- heading: Yêu cầu Environment
+  level: 2
+  role: requirements
+  items:
+  - id: UBOOT-SR-ENV-001
+    title: Chọn boot source và profile theo allowlist
+    name: Chọn boot source và profile theo allowlist
+    description: U-Boot phải chọn boot source/profile chỉ từ tập giá trị được boot policy cho phép; giá trị Environment
+      ngoài tập cho phép không được làm thay đổi policy.
+    category: F
+    derives:
+    - UBOOT-UR-001
+    - UBOOT-UR-003
+    - UBOOT-UR-005
+    verification_method: Thực hiện UBOOT-ST-ENV-001 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Chỉ source/profile thuộc allowlist đã duyệt được phép đi tới loader; thay boot_targets
+      hoặc bootcmd bằng giá trị ngoài danh sách phải bị từ chối trước khi handoff. Baseline mới giới hạn cấu hình
+      mặc định, chưa có kiểm whitelist cho giá trị Environment do người dùng sửa tại prompt; không kết luận PASS
+      từ việc thiếu lệnh cho source khác.
+  - id: UBOOT-SR-ENV-002
+    title: Giới hạn cập nhật biến Environment
+    name: Giới hạn cập nhật biến Environment
+    description: U-Boot phải đọc và chỉ cho phép cập nhật các biến Environment thuộc danh sách và quyền đã định
+      nghĩa; dữ liệu không hợp lệ phải bị từ chối hoặc thay bằng giá trị mặc định đã duyệt.
+    category: F
+    derives:
+    - UBOOT-UR-005
+    verification_method: Thực hiện UBOOT-ST-ENV-002 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: 'Với từng biến trong danh sách được phép, setenv chỉ nhận giá trị đúng kiểu và miền trong
+      chế độ có quyền; biến ngoài danh sách, giá trị sai hoặc chế độ không đủ quyền phải bị từ chối trước saveenv.
+      Baseline hiện chưa có lớp kiểm quyền/allowlist này: test phải báo chưa đạt hoặc BLOCKED, không lấy việc saveenv
+      thành công làm PASS cho yêu cầu.'
+  - id: UBOOT-SR-ENV-003
+    title: Lưu Environment đúng thiết bị và offset
+    name: Lưu Environment đúng thiết bị và offset
+    description: Khi lưu Environment, U-Boot phải ghi đúng thiết bị SPI NOR, bus/chip-select, offset và cơ chế redundant
+      đã cấu hình; sau reset phải đọc lại được bản Environment hợp lệ.
+    category: F
+    derives:
+    - UBOOT-UR-005
+    verification_method: Thực hiện UBOOT-ST-ENV-003 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Trên external SPI NOR bus 1/CS 0, saveenv ghi bản redundant tại 0x00700000 hoặc 0x00780000
+      (mỗi bản 0x20000 byte), đọc lại khớp trước khi retire bản cũ; sau reset, printenv phải đọc đúng giá trị vừa
+      lưu. Lỗi erase/write/readback phải giữ bản cũ hợp lệ và trả lỗi; chỉ kết luận persistence khi có log reset/readback
+      trên board.
+  - id: UBOOT-SR-ENV-004
+    title: Kiểm tra Environment trước khi sử dụng
+    name: Kiểm tra Environment trước khi sử dụng
+    description: Trước khi sử dụng, U-Boot phải kiểm tra CRC, trạng thái và miền giá trị của các biến Environment;
+      dữ liệu không hợp lệ phải bị từ chối hoặc thay bằng giá trị mặc định đã duyệt.
+    category: F
+    derives:
+    - UBOOT-UR-005
+    verification_method: Thực hiện UBOOT-ST-ENV-004 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Khi cả hai bản Environment không hợp lệ, U-Boot phải chọn default đã duyệt và ghi trạng
+      thái recovery; không được dùng dữ liệu CRC sai như bản hợp lệ.
+  - id: UBOOT-SR-ENV-005
+    title: Fallback chỉ theo boot policy
+    name: Fallback chỉ theo boot policy
+    description: U-Boot chỉ được fallback sang profile hoặc artifact khác khi profile hiện tại thất bại và chính
+      sách boot cho phép rõ ràng; không được tự ý đổi source.
+    category: F
+    derives:
+    - UBOOT-UR-007
+    verification_method: Thực hiện UBOOT-ST-ENV-005 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Chỉ profile/artifact nằm trong allowlist boot policy mới được chọn. Khi nguồn hiện tại
+      lỗi, chỉ chuyển sang fallback nếu có mục fallback tương ứng trong policy; nếu không có thì giữ quyền tại U-Boot
+      và ghi một trạng thái lỗi xác định.
+  - id: UBOOT-SR-ENV-006
+    title: Cập nhật firmware có kiểm tra và đọc lại
+    name: Cập nhật firmware có kiểm tra và đọc lại
+    description: Trong profile phát triển có quyền cập nhật, U-Boot phải kiểm loại image, hash, kích thước và vùng
+      đích trước khi erase/write; sau ghi phải đọc lại và so hash. Lỗi giữa chừng không được đánh dấu bản mới là
+      hợp lệ và phải giữ đường recovery được duyệt.
+    category: F
+    derives:
+    - UBOOT-UR-004
+    verification_method: Thực hiện UBOOT-ST-ENV-006 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Chỉ profile phát triển có quyền mới ghi vào vùng firmware inactive được duyệt; hash đọc
+      lại phải bằng hash image đầu vào trước khi đổi trạng thái chọn bản mới. Lỗi erase/write/readback hoặc ghi
+      ngoài layout không được đổi bản active; vị trí, quyền và atomicity còn TBD_PRODUCT.
+- heading: Yêu cầu giao tiếp phần cứng
+  level: 2
+  role: requirements
+  items:
+  - id: UBOOT-SR-HW-001
+    title: Boot log và lệnh tương tác qua UART
+    name: Boot log và lệnh tương tác qua UART
+    description: Trong chế độ debug, U-Boot phải xuất boot log qua UART để quan sát tiến trình và chỉ nhận lệnh
+      tương tác khi chế độ/quyền debug cho phép.
+    category: F
+    derives:
+    - UBOOT-UR-001
+    verification_method: Thực hiện UBOOT-ST-HW-001 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: UART console phải dùng node/alias được chọn trong Device Tree và phát được log nhận diện
+      board trước boot command; lỗi console phải được ghi nhận, không gán nhầm sang driver khác.
+  - id: UBOOT-SR-HW-002
+    title: Giao tiếp PS QSPI và SPI NOR
+    name: Giao tiếp PS QSPI và SPI NOR
+    description: U-Boot phải giao tiếp được với QSPI để đọc boot artifact từ PS QSPI và lưu/đọc được Environment
+      trên SPI NOR bằng đúng bus/chip-select đã cấu hình.
+    category: F
+    derives:
+    - UBOOT-UR-001
+    - UBOOT-UR-004
+    - UBOOT-UR-005
+    verification_method: Thực hiện UBOOT-ST-HW-002 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Probe và thao tác đọc phải dùng đúng controller, bus và chip-select được khai báo trong
+      Device Tree/config. Đọc boot artifact từ PS QSPI và read/write Environment trên SPI NOR phải trả dữ liệu đúng
+      hoặc mã lỗi; không được âm thầm dùng bus/CS khác.
+  - id: UBOOT-SR-HW-003
+    title: Giao tiếp eMMC
+    name: Giao tiếp eMMC
+    description: U-Boot phải giao tiếp được với eMMC theo controller, Device Tree, partition và driver được cấu
+      hình.
+    category: F
+    derives:
+    - UBOOT-UR-002
+    - UBOOT-UR-004
+    verification_method: Thực hiện UBOOT-ST-HW-003 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: eMMC chỉ được coi là khả dụng khi controller, partition và thao tác đọc trả thành công;
+      profile hiện tại không có implementation nên verdict phải là BLOCKED/NOT RUN.
+  - id: UBOOT-SR-HW-004
+    title: Đọc MAC address từ EEPROM qua I2C
+    name: Đọc MAC address từ EEPROM qua I2C
+    description: U-Boot phải giao tiếp được với I2C và đọc được MAC address từ EEPROM theo bus, địa chỉ slave và
+      offset đã cấu hình.
+    category: F
+    derives:
+    - UBOOT-UR-003
+    verification_method: Thực hiện UBOOT-ST-HW-004 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Giao tiếp I2C phải dùng đúng bus, địa chỉ slave và offset đã cấu hình; MAC chỉ được chấp
+      nhận khi đọc đủ trường dữ liệu và hợp lệ, còn lỗi bus/slave/offset phải trả mã lỗi và không sử dụng MAC chưa
+      xác nhận.
+  - id: UBOOT-SR-HW-005
+    title: Giao tiếp CSU qua mailbox và MMIO
+    name: Giao tiếp CSU qua mailbox và MMIO
+    description: 'U-Boot S-mode phải giao tiếp Boot Service RoT qua mailbox 32-bit đơn: đợi BUSY=0, ghi PARAM và
+      ADDR1/ADDR2, barrier, ghi CMD cuối với protocol version 1 và IRQ_EN=0; chờ RSP_READY bằng polling, đọc response
+      và luôn RSP_ACK. Mailbox base và quyền PMP là TBD_HW.'
+    category: F
+    derives:
+    - UBOOT-UR-006
+    verification_method: Thực hiện UBOOT-ST-HW-005 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: MMIO 32-bit tại offset 0x00/0x04/0x08..0x14/0x18/0x1C/0x24; CMD ghi cuối với protocol 1
+      và IRQ_EN=0; BUSY trước gửi không ghi CMD; RSP_READY mới đọc RDATA; ACK cả khi response lỗi. Base/PMP còn
+      TBD_HW, không kết luận board PASS.
+- heading: Yêu cầu bảo mật
+  level: 2
+  role: requirements
+  items:
+  - id: UBOOT-SR-SEC-001
+    title: Gửi yêu cầu xác thực image tới CSU
+    name: Gửi yêu cầu xác thực image tới CSU
+    description: 'Trong profile secure boot, sau báo stage hợp lệ và trước Linux handoff, U-Boot phải gửi VERIFY_IMAGE
+      (opcode 0x0101) cho image mà profile RoT đang chờ: ADDR1 là địa chỉ header+signature căn 8 byte, ADDR2=0,
+      START=0, core_id=0xFF. RoT lấy load_address, image_size và thuật toán từ header; request không chứa request
+      ID.'
+    category: F
+    derives:
+    - UBOOT-UR-006
+    verification_method: Thực hiện UBOOT-ST-SEC-001 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Sau report stage thành công và trước bootm, CMD VERIFY_IMAGE=0x0101 có ADDR1 trỏ header+signature
+      căn 8 byte, ADDR2=0, START=0, core_id=0xFF; payload là toàn bộ FIT Linux tại signed load_address. Size/algorithm
+      lấy từ signed header; không có request ID.
+  - id: UBOOT-SR-SEC-002
+    title: Tiếp tục boot khi CSU xác thực thành công
+    name: Tiếp tục boot khi CSU xác thực thành công
+    description: U-Boot chỉ cho phép Linux handoff khi cùng giao dịch VERIFY_IMAGE có RSP_READY=1, ERROR=0, ERR_CAT=0,
+      WR_REJECT=0, RSP_LEN đúng hợp đồng và info word=0; sau đó ACK, kênh về IDLE và buffer được boot vẫn là buffer
+      đã xác thực. Response VERIFY_IMAGE chỉ có verdict 4 byte, không trả địa chỉ image; địa chỉ load_address và
+      entry_address lấy từ header đã ký và phải đối chiếu với vùng image U-Boot dùng để handoff.
+    category: F
+    derives:
+    - UBOOT-UR-006
+    verification_method: Thực hiện UBOOT-ST-SEC-002 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Chỉ STATUS.RSP_READY=1, ERROR=0, ERR_CAT=0, WR_REJECT=0, RSP_LEN=4, info=0 và buffer không
+      đổi mới cho Linux handoff; ACK sau khi đọc response. VERIFY_IMAGE chỉ có info word 4 byte, không trả địa chỉ
+      image; địa chỉ dùng để boot phải lấy từ manifest đã ký và khớp buffer đã verify.
+  - id: UBOOT-SR-SEC-003
+    title: Chặn thực thi image bị CSU từ chối
+    name: Chặn thực thi image bị CSU từ chối
+    description: Mọi response RoT từ chối image hoặc kết quả kiểm chữ ký/rollback thất bại đều chặn booti/bootm
+      và ghi nguyên nhân từ STATUS, ERR_CAT và info; không dùng verdict cũ hoặc tự thử image khác.
+    category: F
+    derives:
+    - UBOOT-UR-006
+    verification_method: Thực hiện UBOOT-ST-SEC-003 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Mỗi lỗi RoT về manifest, chữ ký, rollback, state hoặc internal dừng booti/bootm; log giữ
+      STATUS/ERR_CAT/info, không dùng lại verdict cũ.
+  - id: UBOOT-SR-SEC-004
+    title: Xử lý timeout khi CSU không phản hồi
+    name: Xử lý timeout khi CSU không phản hồi
+    description: Mỗi giao dịch RoT có timeout hữu hạn theo profile (TBD_PRODUCT). Timeout trước CMD không gửi request;
+      timeout sau CMD thực hiện ABORT, xử lý response đến đồng thời và ACK nếu cần; dù kênh hồi phục, giao dịch
+      đó vẫn thất bại và không handoff.
+    category: F
+    derives:
+    - UBOOT-UR-006
+    verification_method: Thực hiện UBOOT-ST-SEC-004 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Timeout trước CMD không gửi; timeout sau CMD gửi ABORT, chờ IDLE hoặc xử lý response đến
+      đồng thời rồi ACK; trong cả hai trường hợp không handoff. Timeout số mili giây còn TBD_PRODUCT.
+  - id: UBOOT-SR-SEC-005
+    title: Kiểm tra tính hợp lệ của response CSU
+    name: Kiểm tra tính hợp lệ của response CSU
+    description: U-Boot từ chối response nếu RSP_READY chưa đặt, ERROR/ERR_CAT/WR_REJECT khác 0, RSP_LEN nhỏ hơn
+      4/không chia hết 4/vượt buffer/khác độ dài opcode, hoặc info khác 0; ACK response lỗi và không xem RSP_LEN
+      là cờ hoàn tất. ABI không có request ID.
+    category: F
+    derives:
+    - UBOOT-UR-006
+    verification_method: Thực hiện UBOOT-ST-SEC-005 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: RSP_LEN dưới 4, không chia hết 4, vượt buffer, khác độ dài opcode hoặc STATUS/ERR_CAT/WR_REJECT/info
+      lỗi đều bị từ chối; response lỗi vẫn ACK; RSP_LEN khác 0 không phải dấu hoàn tất.
+  - id: UBOOT-SR-SEC-006
+    title: Kiểm tra image và metadata trước khi gửi request
+    name: Kiểm tra image và metadata trước khi gửi request
+    description: Trước CMD, U-Boot kiểm ADDR1 căn 8 byte, header+key+signature và payload nằm trong DDR cho phép,
+      không overflow/overlap, và đưa đúng dữ liệu ra DDR để RoT DMA đọc. RoT, không phải U-Boot, kiểm header 0x40
+      byte, CRC header, chữ ký, key và anti-rollback; image_crc32 tại 0x0C chỉ là thông tin.
+    category: F
+    derives:
+    - UBOOT-UR-006
+    verification_method: Thực hiện UBOOT-ST-SEC-006 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: U-Boot kiểm ADDR1 căn 8 byte, phạm vi header+key+signature/payload trong DDR và cache visibility
+      trước CMD; RoT kiểm manifest 0x40 byte, CRC header, chữ ký và rollback. image_crc32 không phải điều kiện RoT
+      PASS.
+  - id: UBOOT-SR-SEC-007
+    title: Không fallback sang image chưa xác thực
+    name: Không fallback sang image chưa xác thực
+    description: Trong secure boot flow, U-Boot không được fallback sang image chưa xác thực.
+    category: F
+    derives:
+    - UBOOT-UR-006
+    verification_method: Thực hiện UBOOT-ST-SEC-007 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Trong profile secure boot, sau verdict FAIL, timeout hoặc response không hợp lệ, U-Boot
+      không chuyển sang raw Image, image khác chưa xác thực hoặc nguồn ngoài allowlist; console ghi rõ lý do dừng
+      và trạng thái boot là thất bại.
+  - id: UBOOT-SR-SEC-008
+    title: Báo cáo hoàn thành boot stage cho RoT
+    name: Báo cáo hoàn thành boot stage cho RoT
+    description: 'U-Boot là stage báo hoàn tất step chứa nó trong boot profile RoT (step 3 với profile SOVRA): REPORT_STAGE_COMPLETE
+      (opcode 0x0105, PARAM[7:0]=step, ADDR1=ADDR2=0) là giao dịch mailbox đầu tiên của U-Boot sau handoff, trước
+      GET_VERSION, GET_BOOT_STATE và VERIFY_IMAGE. Sai step, báo trùng, lỗi response hoặc timeout đều chặn đường
+      secure boot.'
+    category: F
+    derives:
+    - UBOOT-UR-006
+    verification_method: Thực hiện UBOOT-ST-SEC-008 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Giao dịch mailbox đầu tiên của U-Boot là REPORT_STAGE_COMPLETE opcode 0x0105 với PARAM=step
+      của U-Boot trong profile (3 với profile SOVRA), ADDR1=ADDR2=0; report phải PASS trước GET_VERSION, GET_BOOT_STATE
+      và VERIFY_IMAGE. Step không được hardcode từ profile ví dụ.
+- heading: Yêu cầu xử lý lỗi
+  level: 2
+  role: requirements
+  items:
+  - id: UBOOT-SR-ERR-001
+    title: Phát hiện lỗi truy cập boot source
+    name: Phát hiện lỗi truy cập boot source
+    description: U-Boot phải phát hiện lỗi khi không thể truy cập boot source được lựa chọn.
+    category: F
+    derives:
+    - UBOOT-UR-001
+    - UBOOT-UR-002
+    - UBOOT-UR-004
+    - UBOOT-UR-007
+    verification_method: Thực hiện UBOOT-ST-ERR-001 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Khi boot source không probe được, đọc lỗi hoặc trả dữ liệu không hợp lệ, U-Boot phải ghi
+      mã lỗi gắn với source/bước thao tác và không chuyển sang handoff bằng dữ liệu đó.
+  - id: UBOOT-SR-ERR-002
+    title: Phát hiện lỗi tải hoặc phân tích image
+    name: Phát hiện lỗi tải hoặc phân tích image
+    description: U-Boot phải phát hiện lỗi khi không thể tải hoặc phân tích boot image hợp lệ.
+    category: F
+    derives:
+    - UBOOT-UR-001
+    - UBOOT-UR-002
+    - UBOOT-UR-003
+    - UBOOT-UR-004
+    - UBOOT-UR-007
+    verification_method: Thực hiện UBOOT-ST-ERR-002 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Khi image không tải được hoặc metadata/header không hợp lệ, U-Boot phải dừng trước handoff,
+      ghi nguyên nhân phân tích được (source hoặc loại metadata lỗi), và không báo trạng thái boot thành công.
+  - id: UBOOT-SR-ERR-003
+    title: Cung cấp thông tin lỗi qua UART console
+    name: Cung cấp thông tin lỗi qua UART console
+    description: U-Boot phải cung cấp thông tin lỗi qua UART console khi có thể.
+    category: F
+    derives:
+    - UBOOT-UR-005
+    - UBOOT-UR-007
+    verification_method: Thực hiện UBOOT-ST-ERR-003 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Mỗi nhánh lỗi, kể cả lỗi đọc kích thước và cp.b, phải in token không rỗng, ổn định theo
+      nguyên nhân; cùng lỗi trên cùng cấu hình cho cùng token. Baseline mới gán token riêng cho FDT, Image, initrd
+      metadata và booti_returned; nhánh lệnh trung gian lỗi có thể để boot_errmsg rỗng nên chưa đạt toàn bộ yêu
+      cầu.
+  - id: UBOOT-SR-ERR-004
+    title: Ngăn Linux handoff khi điều kiện chưa đạt
+    name: Ngăn Linux handoff khi điều kiện chưa đạt
+    description: U-Boot phải ngăn chặn Linux handoff khi điều kiện boot bắt buộc chưa được đáp ứng.
+    category: F
+    derives:
+    - UBOOT-UR-006
+    - UBOOT-UR-007
+    verification_method: Thực hiện UBOOT-ST-ERR-004 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Sau lỗi source, loader hoặc security, U-Boot chỉ được stop/retry/fallback theo policy đã
+      khai báo; không được tự chuyển sang source ngoài allowlist hoặc tiếp tục handoff.
+  - id: UBOOT-SR-ERR-005
+    title: Xử lý timeout của giao tiếp quan trọng
+    name: Xử lý timeout của giao tiếp quan trọng
+    description: U-Boot phải xử lý timeout của các giao tiếp quan trọng theo chính sách lỗi đã định nghĩa.
+    category: F
+    derives:
+    - UBOOT-UR-006
+    - UBOOT-UR-007
+    verification_method: Thực hiện UBOOT-ST-ERR-005 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Mỗi giao tiếp có timeout được cấu hình trong profile phải kết thúc trong đúng khoảng timeout
+      đó; khi hết hạn, U-Boot ghi trạng thái timeout của giao tiếp, thực hiện nhánh lỗi đã duyệt và không chờ vô
+      hạn hoặc handoff bằng dữ liệu chưa hoàn tất.
+  - id: UBOOT-SR-ERR-006
+    title: Vào recovery sau khi hết boot source
+    name: Vào recovery sau khi hết boot source
+    description: Khi mọi boot source thuộc allowlist đã thất bại, U-Boot phải lưu nguyên nhân theo từng nguồn, báo
+      kết quả tổng hợp và chuyển tới recovery đã duyệt; không tự khởi động image chưa xác thực.
+    category: F
+    derives:
+    - UBOOT-UR-007
+    verification_method: Thực hiện UBOOT-ST-ERR-006 theo STS; lưu cấu hình, commit, artifact hash, board identity
+      và raw log. Nếu test còn BLOCKED thì chỉ review tài liệu, không ghi verdict PASS.
+    acceptance_criteria: Sau khi mọi nguồn trong allowlist lỗi, log có source và nguyên nhân riêng cho từng lần
+      thử, không gọi booti/bootm với image lỗi, và vào recovery target đã duyệt. Recovery target, số lần retry và
+      thứ tự nguồn còn TBD_PRODUCT.
+- heading: Liên kết nguồn
+  role: allocation
+  body:
+  - allocation:
+      of: UR
+      by: SR
+      field: derives
+      caption: Yêu cầu hệ thống phân rã từ nhu cầu người dùng
+      cols:
+      - UBOOT-UR
+      - Tên yêu cầu
+      - UBOOT-SR
+      widths:
+      - 4.0
+      - 6.2
+      - 6.3
+      all: true
+- heading: Thuật ngữ và viết tắt
+  role: glossary
+  body:
+  - glossary: auto

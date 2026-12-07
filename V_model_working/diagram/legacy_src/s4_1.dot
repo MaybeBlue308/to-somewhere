@@ -1,0 +1,35 @@
+digraph MemoryTransfer {
+  // Ba cặp nguồn và đích của đường raw QSPI, kèm cách tính kích thước trong boot_qspi.
+  graph [pad=0.1, bgcolor=white];
+  node [shape=plain, color="#000000"];
+  t [label=<
+<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" color="#000000">
+  <TR>
+    <TD bgcolor="#DAE8FC" WIDTH="70"><font color="#1F4E79"><b>Artifact</b></font></TD>
+    <TD bgcolor="#DAE8FC" WIDTH="130"><font color="#1F4E79"><b>Nguồn PS QSPI</b></font></TD>
+    <TD bgcolor="#DAE8FC" WIDTH="135"><font color="#1F4E79"><b>Kích thước copy</b></font></TD>
+    <TD bgcolor="#D5E8D4" WIDTH="115"><font color="#1E5631"><b>Đích DDR</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#DAE8FC"><font color="#1F4E79"><b>DTB</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>qspi_dtb_addr<BR/>0xC0500000</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>fdt_size<BR/>totalsize của<BR/>FDT nguồn</b></font></TD>
+    <TD bgcolor="#D5E8D4" ALIGN="LEFT" BALIGN="LEFT"><font color="#1E5631"><b>fdt_addr_r<BR/>0x82000000</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#DAE8FC"><font color="#1F4E79"><b>Linux Image</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>qspi_kernel_addr<BR/>0xC0600000</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>kernel_size<BR/>u32 tại Image<BR/>cộng 0x10</b></font></TD>
+    <TD bgcolor="#D5E8D4" ALIGN="LEFT" BALIGN="LEFT"><font color="#1E5631"><b>kernel_addr_r<BR/>0x81000000</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#DAE8FC"><font color="#1F4E79"><b>initramfs</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>qspi_rootfs_addr<BR/>0xC1A00000</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>rootfs_size<BR/>initrd-end trừ<BR/>initrd-start</b></font></TD>
+    <TD bgcolor="#D5E8D4" ALIGN="LEFT" BALIGN="LEFT"><font color="#1E5631"><b>ramdisk_addr_r<BR/>0x84000000</b></font></TD>
+  </TR>
+  <TR>
+    <TD COLSPAN="4" bgcolor="#FFF2CC" ALIGN="LEFT" BALIGN="LEFT"><font color="#7F6000"><b>Thiết kế yêu cầu kiểm overflow, phạm vi nguồn và đích, chồng lấn<BR/>trước mỗi cp.b; baseline chưa có bước này</b></font></TD>
+  </TR>
+</TABLE>>];
+}

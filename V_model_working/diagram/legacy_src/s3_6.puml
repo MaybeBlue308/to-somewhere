@@ -1,0 +1,27 @@
+@startuml
+' Trình tự boot raw QSPI của baseline. Kiểu dáng do house style của engine quyết định.
+hide footbox
+autonumber
+participant "OpenSBI" as SBI
+participant "U-Boot\nboot policy" as BOOT
+participant "QSPI loader\nboot_qspi" as LOAD
+participant "Linux" as LINUX
+
+SBI -> BOOT : a0 hart ID, a1 FDT
+activate BOOT
+BOOT -> BOOT : init console, Environment, driver
+BOOT -> BOOT : distro_bootcmd, bootcmd_qspi
+BOOT -> LOAD : run boot_qspi
+activate LOAD
+LOAD -> LOAD : check_dtb, check_kernel
+LOAD -> LOAD : get_rootfs_size
+alt nguồn hợp lệ
+  LOAD -> LOAD : cp.b DTB, Kernel, initramfs
+  LOAD -> LINUX : booti Kernel, initrd, FDT
+  deactivate LOAD
+else lỗi nguồn, copy hoặc booti trả về
+  LOAD --> BOOT : boot_errmsg, run boot_fail
+  BOOT -> BOOT : in lỗi, về console
+end
+deactivate BOOT
+@enduml

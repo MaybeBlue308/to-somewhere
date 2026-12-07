@@ -1,0 +1,34 @@
+digraph SovraUbootSystem {
+  // U-Boot trong hệ thống SOVRA theo thiết kế secure boot mục tiêu (REPORT trước, RoT xác thực toàn bộ file FIT rồi mới bootm).
+  // Hàng trên: firmware, RoT và kênh quan sát; giữa: U-Boot; hàng dưới: lưu trữ, DDR, Linux.
+  // Xanh dương nét liền: đã có trong baseline. Vàng nét đứt: thiết kế mục tiêu chưa tích hợp hoặc TBD. Xanh lá: đích bàn giao.
+  graph [rankdir=TB, splines=ortho, nodesep=0.35, ranksep=0.6, pad=0.2, newrank=true, bgcolor=white];
+  node [shape=box, style="rounded,filled", color="#000000", fillcolor="#DAE8FC", fontcolor="#1F4E79", penwidth=1.2, margin="0.14,0.09", width=1.8];
+  edge [color="#000000", penwidth=1.3, arrowsize=0.75, fontcolor="#000000"];
+
+  sbi   [label="OpenSBI, M-mode\nstep 3, chuyển quyền", fontname="Arial Bold"];
+  rot   [label="RoT-FW\nboot mailbox n = 0\nkhóa vùng, boot state", style="rounded,dashed,filled", fillcolor="#FFF2CC", color="#000000", fontcolor="#7F6000", fontname="Arial Bold"];
+  uart  [label="UART console\nlog, lệnh debug", fontname="Arial Bold"];
+  other [label="eMMC, Ethernet, I2C\nTBD theo profile phần cứng", style="rounded,dashed,filled", fillcolor="#FFF2CC", color="#000000", fontcolor="#7F6000", fontname="Arial Bold"];
+
+  uboot [label="U-Boot, S-mode\nboot policy, RoT client, nạp FIT đã ký, bootm\nfail-closed khi RoT không PASS", fillcolor="#DAE8FC", color="#000000", fontcolor="#1F4E79", penwidth=1.6, margin="0.3,0.16", width=5.2, fontname="Arial Bold"];
+
+  ps    [label="PS QSPI\nlinux.itb.signed\nFIT: Kernel, DTB, initramfs", fillcolor="#DAE8FC", color="#000000", fontcolor="#1F4E79", fontname="Arial Bold"];
+  nor   [label="External SPI NOR\nEnvironment redundant", fillcolor="#DAE8FC", color="#000000", fontcolor="#1F4E79", fontname="Arial Bold"];
+  ddr   [label="DDR dùng chung\nfit_addr - region_len\nRoT đọc qua DMA", style="rounded,dashed,filled", fillcolor="#FFF2CC", color="#000000", fontcolor="#7F6000", fontname="Arial Bold"];
+  linux [label="Linux, step 4\nKernel, DTB, initramfs\ntừ FIT đã xác thực", fillcolor="#D5E8D4", color="#000000", fontcolor="#1E5631", fontname="Arial Bold"];
+
+  sbi -> uboot [xlabel="a0 hart ID\na1 FDT"];
+  uboot -> rot [xlabel="REPORT(3), GET_*\nVERIFY_IMAGE, verdict", style=dashed, dir=both, color="#000000", fontcolor="#000000"];
+  uart -> uboot [xlabel="log, lệnh", dir=both];
+  other -> uboot [style=dashed, dir=both, color="#000000"];
+  ps -> uboot [xlabel="đọc FIT đã ký", color="#000000", fontcolor="#000000"];
+  nor -> uboot [xlabel="load, save", dir=both, color="#000000", fontcolor="#000000"];
+  uboot -> ddr [xlabel="copy FIT\nrồi VERIFY", style=dashed, color="#000000", fontcolor="#000000"];
+  uboot -> linux [xlabel="bootm go khi PASS\nhoặc dừng, báo lỗi", color="#000000", fontcolor="#000000"];
+
+  { rank=same; rot; sbi; uart; other; }
+  { rank=same; ddr; linux; ps; nor; }
+  rot -> sbi -> uart -> other [style=invis];
+  ddr -> linux -> ps -> nor [style=invis];
+}

@@ -1,0 +1,33 @@
+digraph UbootSecureBoot {
+  // Luồng secure boot mục tiêu trong U-Boot theo bản release RoT: REPORT là giao dịch đầu tiên, RoT xác thực
+  // toàn bộ file FIT đã ký, sau đó mới bootm. Cột trái: trục điều khiển; phải: nhánh dừng fail-closed.
+  // Xanh dương nét liền: capability có trong baseline. Vàng nét đứt: chưa hiện thực. Cam: nhánh dừng lỗi.
+  graph [rankdir=TB, splines=ortho, nodesep=0.6, ranksep=0.3, pad=0.2, newrank=true, bgcolor=white];
+  node [shape=box, style="rounded,dashed,filled", color="#000000", fillcolor="#FFF2CC", fontcolor="#7F6000", penwidth=1.3, margin="0.14,0.07", width=3.6, group=main];
+  edge [color="#000000", penwidth=1.3, arrowsize=0.75, fontcolor="#000000"];
+
+  init   [label="OpenSBI bàn giao a0 hart ID, a1 FDT\nU-Boot khởi tạo console, Environment, driver mailbox", style="rounded,filled", color="#000000", fillcolor="#DAE8FC", fontcolor="#1F4E79", fontname="Arial Bold"];
+  report [label="REPORT_STAGE_COMPLETE(3)\ngiao dịch mailbox đầu tiên của U-Boot\nRoT mở khóa vùng until handoff của step 1, 2", fontname="Arial Bold"];
+  state  [label="GET_VERSION, GET_BOOT_STATE\nPROTO_VER 1, capability VERIFY_IMAGE\nSTEP_3_OK, next_step 4", fontname="Arial Bold"];
+  load   [label="Boot policy chọn profile secure\nđọc image_size, kiểm range và overlap\ncopy file FIT đã ký tới fit_addr - region_len", fontname="Arial Bold"];
+  prep   [label="Chuẩn bị request\nADDR1 = fit_addr - region_len, căn 8 byte\nclean dcache header và toàn bộ FIT, TBD flush thật", fontname="Arial Bold"];
+  verify [label="VERIFY_IMAGE, image_type KERNEL\nSTART 0, core_id 0xFF, ADDR2 0\npolling RSP_READY, timeout, RSP_ACK", fontname="Arial Bold"];
+  ok     [label="ERROR, ERR_CAT, WR_REJECT\nvà info đều 0, RSP_LEN 4?", shape=diamond, style="filled", fillcolor="#DAE8FC", color="#000000", fontcolor="#1F4E79", margin="0.02,0.02", width=3.2, fontname="Arial Bold"];
+  bootm  [label="bootm start, loados, ramdisk, fdt, prep\nparse FIT tại fit_addr, copy Kernel, DTB, initramfs\nkiểm chữ ký FIT của U-Boot nếu policy giữ", style="rounded,filled", color="#000000", fillcolor="#DAE8FC", fontcolor="#1F4E79", fontname="Arial Bold"];
+  go     [label="bootm go: a0 hart ID, a1 FDT\nkhông ghi vào vùng FIT trước bước này", style="rounded,filled", fillcolor="#D5E8D4", color="#000000", fontcolor="#1E5631", fontname="Arial Bold"];
+  fail   [label="Dừng boot, fail-closed\nboot_fail: bước lỗi, STATUS, ERR_CAT, info\nkhông fallback image dự phòng hay booti raw\nthử lại chỉ khi policy cho: nạp lại, VERIFY lại", style="rounded,filled", fillcolor="#FFE6CC", color="#000000", fontcolor="#A04000", width=3.0, group=fail, fontname="Arial Bold"];
+
+  init -> report -> state -> load -> prep -> verify -> ok;
+  ok -> bootm [xlabel="có  ", color="#000000", fontcolor="#000000"];
+  bootm -> go;
+
+  edge [color="#000000", fontcolor="#000000"];
+  report -> fail;
+  state  -> fail;
+  load   -> fail;
+  prep   -> fail;
+  ok     -> fail [xlabel="không", fontcolor="#000000"];
+  bootm  -> fail;
+
+  { rank=same; prep; fail; }
+}

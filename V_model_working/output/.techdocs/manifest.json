@@ -1,0 +1,82 @@
+{
+ "ats_acceptance_test_specification.yaml": {
+  "doc_number": "T1.SOVRA_EVT_UBOOT_SW_Acceptance_Test",
+  "docx_sha256": "7107aa077ed74f5cc4b8b6c6d422ea6d7d59761069d901c4c7b39de512d5016f",
+  "engine": "1.0.0",
+  "output": "test/T1.SOVRA_EVT_UBOOT_SW_Acceptance_Test_V0.1.docx",
+  "pdf_sha256": "92336042023afa4352b81deb5bcdbb7869d37bb912f752d01bafa9bba5b9f602",
+  "source_sha256": "fb661778f46bbfde1820b68ea74fcdfd49e3e981223a1552bdb0a8feb056d7c7",
+  "status": "Draft",
+  "version": "V0.1"
+ },
+ "dds_sw_detailed_design.yaml": {
+  "doc_number": "S4.SOVRA_EVT_UBOOT_SW_Software_Detail_Design",
+  "docx_sha256": "e22d3e7be5f3b93c150ca56e177240b64f51df98e7ff71f76815ef37030e4572",
+  "engine": "1.0.0",
+  "output": "spec/S4.SOVRA_EVT_UBOOT_SW_Software_Detail_Design_V0.1.docx",
+  "pdf_sha256": "03432953b988922b38a6ff3c58865e155e924f7911e50ae11b5a439097762a33",
+  "source_sha256": "184c171b7c8424b0f89121b3bfada535b1e691e96fc533239a62cf0c93acbe37",
+  "status": "Draft",
+  "version": "V0.1"
+ },
+ "its_integration_test_specification.yaml": {
+  "doc_number": "T3.SOVRA_EVT_UBOOT_SW_Integration_Test",
+  "docx_sha256": "84277b82de72052c8c1a0dd14669d8e45ffddc6e60c5b9ab7dc75628f6fc96a1",
+  "engine": "1.0.0",
+  "output": "test/T3.SOVRA_EVT_UBOOT_SW_Integration_Test_V0.1.docx",
+  "pdf_sha256": "fbd844318ed5262b82f6913f30140eb5c0248bd19283cdc9d3fe5e9770a41e99",
+  "source_sha256": "ca060febfc4dbaca8ccd1de94be44c32e6b38f4160f5d8a03f764f02379e8739",
+  "status": "Draft",
+  "version": "V0.1"
+ },
+ "sad_sw_architecture.yaml": {
+  "doc_number": "S3.SOVRA_EVT_UBOOT_SW_Software_Spec",
+  "docx_sha256": "e2fde8eeb0b40a721658c6f8fae49e5f762e4748137a3049d0d2f875d303a540",
+  "engine": "1.0.0",
+  "output": "spec/S3.SOVRA_EVT_UBOOT_SW_Software_Spec_V0.1.docx",
+  "pdf_sha256": "cc39e61c491a152e3653aa9305409f8afa017f501a234b6a173dccf28f98f80f",
+  "source_sha256": "1a4ea7fec6c356168aea044baf5cacef6a91d3f9fb1aeb9cad75bd9e5d581140",
+  "status": "Draft",
+  "version": "V0.1"
+ },
+ "srs_system_requirements.yaml": {
+  "doc_number": "S2.SOVRA_EVT_UBOOT_SW_System_Requirement",
+  "docx_sha256": "cba73483e8c6409b778ccc6718a71f616cbc82ceab0557da40c5eadaadb476d2",
+  "engine": "1.0.0",
+  "output": "spec/S2.SOVRA_EVT_UBOOT_SW_System_Requirement_V0.1.docx",
+  "pdf_sha256": "01b3b3f492e161f079898b9a95e8915cde3eb5bf476076d417e009bca1a03b31",
+  "source_sha256": "b3a53cf06a3303f830d997be1bd863ed65e38eaf1dec2869011a90f59d45a115",
+  "status": "Draft",
+  "version": "V0.1"
+ },
+ "sts_system_test_specification.yaml": {
+  "doc_number": "T2.SOVRA_EVT_UBOOT_SW_System_Test",
+  "docx_sha256": "c61315e59de9c33f17fc205fd80761fee2307c4652b4c9b32f3f7f622c1a3539",
+  "engine": "1.0.0",
+  "output": "test/T2.SOVRA_EVT_UBOOT_SW_System_Test_V0.1.docx",
+  "pdf_sha256": "7e7bddf1a6245a104a29987602fa60e7390ba054f527ba58b466ded0505db210",
+  "source_sha256": "9da31a7ff4d78257f49ed9b524a41cff1a930ac0165d5853159d26e7d01afe96",
+  "status": "Draft",
+  "version": "V0.1"
+ },
+ "urs_user_requirements.yaml": {
+  "doc_number": "S1.SOVRA_EVT_UBOOT_SW_User_Requirement",
+  "docx_sha256": "a0c707d847971f28508e8f56b95df313136e37995a8de48ee706c428c5d2a83c",
+  "engine": "1.0.0",
+  "output": "spec/S1.SOVRA_EVT_UBOOT_SW_User_Requirement_V0.1.docx",
+  "pdf_sha256": "f48e9442fd885ecaaaee0bcca9124775b4ffca20e8c6eb22dbdf896482102b2f",
+  "source_sha256": "384ba26613b3eb465344b5f44a7dd4415e79b597fa76560aa5a2ff61da920c64",
+  "status": "Draft",
+  "version": "V0.1"
+ },
+ "uts_unit_test_specification.yaml": {
+  "doc_number": "T4.SOVRA_EVT_UBOOT_SW_Unit_Test",
+  "docx_sha256": "5c1d2f0ed27dbc8a2cddfb444537babc654efd3509351e956f1d1603b0959d71",
+  "engine": "1.0.0",
+  "output": "test/T4.SOVRA_EVT_UBOOT_SW_Unit_Test_V0.1.docx",
+  "pdf_sha256": "57e84332f363e93845fc4c077d155a1ae014d958a12724ec2ba20059205ea0d0",
+  "source_sha256": "b161a20e50e1fbf5808dec9f801ea579c99dbafe34f1fefbd0c803f8731ed3a1",
+  "status": "Draft",
+  "version": "V0.1"
+ }
+}

@@ -1,0 +1,192 @@
+schema_name: UBOOT_ID_TABLE_DEFINITIONS
+schema_version: V0.1
+status: Draft
+language: vi
+
+# Định nghĩa BẢNG THÔNG TIN CỦA TỪNG ID.
+# Mỗi tầng có schema riêng; không dùng một common_fields bắt buộc cho mọi tầng.
+# File catalog và file ma trận trace là các loại bảng khác.
+purpose: >-
+  Làm nguồn định nghĩa linh hoạt cho cách trình bày một ID trong từng tài liệu
+  V-model. Mỗi tầng có thể thêm, bỏ hoặc đổi trường độc lập. Tool không tự suy
+  diễn nội dung còn thiếu.
+
+display_rules:
+  id_namespace:
+    UR: UBOOT-UR-xxx
+    SR: UBOOT-SR-xxx
+    SWS: UBOOT-SWS-xxx
+    SDD: UBOOT-SDD-xxx
+    AT: UBOOT-AT-xxx
+    ST: UBOOT-ST-xxx
+    IT: UBOOT-IT-xxx
+    UT: UBOOT-UT-xxx
+  empty_value: "Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng."
+  line_wrap: "Được xuống dòng trong ô nhưng không cắt hoặc bỏ phần cuối của ID."
+  source_of_truth: "README và tài liệu được người dùng đặt trong input/"
+  trace_policy: "Chỉ liên kết tới ID tồn tại; không tự tạo quan hệ hoặc verdict."
+  pass_semantics: "Điều kiện pass là tiêu chí chấp nhận; không phải kết quả test đã chạy."
+
+# Mỗi phần tử trong columns là một cột độc lập của bảng chi tiết ID.
+# required=false cho phép một tầng bỏ trường không phù hợp.
+tables:
+  UR:
+    document: S1.User_Requirement
+    reference: "Reference/Version 0.2/A1...User-Requirements"
+    item_table:
+      caption: "Yêu cầu chức năng"
+      columns:
+        - {key: id, label: ID, required: true}
+        - {key: name, label: Tên yêu cầu, required: true}
+        - {key: description, label: Phát biểu tóm tắt, required: true}
+        - {key: category, label: Loại, required: false}
+        - {key: priority, label: Ưu tiên, required: false}
+    detail_table:
+      columns:
+        - {key: id, label: ID, required: true}
+        - {key: detail, label: Detail, required: true}
+        - {key: category, label: Loại, required: false}
+        - {key: description, label: Phát biểu, required: true}
+        - {key: priority, label: Ưu tiên, required: false}
+
+  SR:
+    document: S2.System_Requirement
+    reference: "Reference/Version 0.2/A2...System-Requirements"
+    item_table:
+      caption: "Yêu cầu hệ thống"
+      columns:
+        - {key: id, label: ID, required: true}
+        - {key: name, label: Tên yêu cầu, required: true}
+        - {key: description, label: Phát biểu, required: true}
+        - {key: derives, label: Dẫn xuất từ, required: true}
+    detail_table:
+      columns:
+        - {key: id, label: ID, required: true}
+        - {key: detail, label: Detail, required: true}
+        - {key: description, label: Phát biểu, required: true}
+        - {key: derives, label: Dẫn xuất từ, required: true}
+        - {key: verification_method, label: Phương pháp kiểm, required: true}
+        - {key: acceptance_criteria, label: Tiêu chí đạt, required: true}
+
+  SWS:
+    # SD trong cách gọi của người dùng tương ứng Software Spec / UBOOT-SWS.
+    document: S3.Software_Spec
+    reference: "Reference/Version 0.2/A3...Software-Design"
+    item_table:
+      caption: "Quyết định thiết kế phần mềm chính"
+      columns:
+        - {key: id, label: Quyết định, required: true}
+        - {key: description, label: Nội dung, required: true}
+        - {key: rationale, label: Lý do, required: false}
+    supporting_tables:
+      - name: software_layers
+        caption: "Các lớp phần mềm và quan hệ gọi"
+        columns: [layer, module, called_by]
+      - name: platform
+        caption: "Thông số nền tảng và bên dùng"
+        columns: [parameter, value, consumer]
+    detail_table:
+      columns:
+        - {key: id, label: ID, required: true}
+        - {key: detail, label: Detail, required: true}
+        - {key: sd_type, label: Loại thiết kế, required: true}
+        - {key: provided_interface, label: Giao diện cung cấp, required: true}
+        - {key: satisfies, label: Đáp ứng, required: false}
+
+  SDD:
+    document: S4.Software_Detail_Design
+    reference: "Reference/Version 0.2/A4...Detailed-Design"
+    source_map:
+      caption: "File mã nguồn, module Software Spec và mục thiết kế"
+      columns:
+        - {key: source_file, label: File, required: true}
+        - {key: source_role, label: Vai trò, required: true}
+        - {key: module, label: Module (UBOOT-SWS), required: false}
+        - {key: id, label: ID, required: true}
+    detail_table:
+      caption: "Ánh xạ Software Detail Design tới mã nguồn"
+      columns:
+        - {key: id, label: ID, required: true}
+        - {key: detail, label: Detail, required: true}
+        - {key: source_location, label: Vị trí mã, required: true}
+        - {key: declaration, label: Khai báo, required: false}
+        - {key: parameters, label: Tham số, required: false}
+        - {key: description, label: Phát biểu, required: true}
+        - {key: return_value, label: Giá trị trả về, required: false}
+        - {key: call_context, label: Ngữ cảnh gọi, required: false}
+        - {key: algorithm, label: Thuật toán, required: true}
+        - {key: figure, label: Hình vẽ (nếu có), required: false}
+        - {key: refines, label: Chi tiết hóa, required: true}
+        - {key: implements, label: Hiện thực, required: true}
+        - {key: design_status, label: Trạng thái thiết kế, required: true}
+        - {key: note, label: Ghi chú, required: true}
+    # Đây là mẫu record linh hoạt theo yêu cầu hiện tại của U-Boot.
+    # Không bắt buộc mọi SDD khác phải có đúng các trường này.
+    custom_record_example:
+      columns: [id, detail, source_location, declaration, parameters, description, return_value, call_context, algorithm, figure, refines, implements, design_status, note]
+
+  AT:
+    document: T1.Acceptance_Test
+    reference: "Reference/Version 0.2/B1...Acceptance-Test-Specification"
+    environment_table: [code, environment, components]
+    item_table:
+      caption: "Ma trận User Requirement - Acceptance Test"
+      columns:
+        - {key: id, label: Mã, required: true}
+        - {key: name, label: Tên test case, required: true}
+        - {key: verifies, label: Kiểm chứng, required: true}
+        - {key: environment, label: Môi trường, required: true}
+        - {key: verdict, label: Trạng thái, required: true}
+    detail_table:
+      columns: [id, objective, environment, precondition, steps, expected, evidence_required, verdict, verifies]
+
+  ST:
+    document: T2.System_Test
+    reference: "Reference/Version 0.2/B2...System-Test-Specification"
+    environment_table: [code, environment, components]
+    item_table:
+      caption: "Ma trận System Requirement - System Test"
+      columns: [id, name, verifies, environment, verdict]
+    detail_table:
+      columns: [id, objective, environment, precondition, steps, expected, evidence_required, verdict, verifies]
+
+  IT:
+    document: T3.Integration_Test
+    reference: "Reference/Version 0.2/B3...Integration-Test-Specification"
+    environment_table: [code, environment, components]
+    item_table:
+      caption: "Ma trận Software Spec - Integration Test"
+      columns: [id, name, verifies, environment, verdict]
+    detail_table:
+      columns: [id, objective, environment, precondition, steps, expected, evidence_required, verdict, verifies]
+
+  UT:
+    document: T4.Unit_Test
+    reference: "Reference/Version 0.2/B4...Unit-Test-Specification"
+    environment_table: [code, environment, components]
+    item_table:
+      caption: "Ma trận Software Detail Design - Unit Test"
+      columns: [id, name, verifies, environment, verdict]
+    detail_table:
+      columns: [id, objective, environment, precondition, steps, expected, automation, evidence_required, verdict, verifies]
+
+example:
+  stage: SDD
+  table: detail_table
+  row:
+    id: UBOOT-SDD-SEC-011
+    detail: REPORT_STAGE_COMPLETE
+    source_location: "TBD: CSU mailbox interface"
+    declaration: "TBD: command/API chưa được chốt"
+    parameters: "opcode, payload, stage status — TBD_PRODUCT/TBD_HW"
+    description: >-
+      REPORT_STAGE_COMPLETE chỉ được gửi sau khi mọi điều kiện của U-Boot stage
+      đạt; opcode, payload, thời điểm và xử lý response hiện là
+      TBD_PRODUCT/TBD_HW. Interface và chính sách là TBD_HW/TBD_PRODUCT đến khi
+      RoT/CSU ICD được duyệt. Thiết kế phải chặn handoff khi verdict thiếu, lỗi
+      hoặc không hợp lệ.
+    return_value: "TBD_PRODUCT/TBD_HW"
+    call_context: "Chỉ gọi sau khi toàn bộ điều kiện U-Boot stage đạt."
+    algorithm: "Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng."
+    figure: null
+    refines: [UBOOT-SWS-008, UBOOT-SWS-016]

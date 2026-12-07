@@ -1,0 +1,48 @@
+{
+  "status": "PASS",
+  "gap_count": 0,
+  "counts": {
+    "UR": 7,
+    "SR": 33,
+    "AD": 16,
+    "DD": 39,
+    "AT": 7,
+    "ST": 33,
+    "IT": 22,
+    "UT": 45
+  },
+  "gaps": {
+    "missing_documents": [],
+    "duplicate_ids": [],
+    "missing_parent": {
+      "SR": [],
+      "AD": [],
+      "DD": [],
+      "AT": [],
+      "ST": [],
+      "IT": [],
+      "UT": []
+    },
+    "invalid_parent": {
+      "SR": {},
+      "AD": {},
+      "DD": {},
+      "AT": {},
+      "ST": {},
+      "IT": {},
+      "UT": {}
+    },
+    "spec_without_decomposition": {
+      "UR": [],
+      "SR": [],
+      "AD": []
+    },
+    "spec_without_test": {
+      "UR": [],
+      "SR": [],
+      "AD": [],
+      "DD": []
+    }
+  },
+  "scope": "Structural links only; content and test verdicts require review."
+}

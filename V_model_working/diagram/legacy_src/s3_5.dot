@@ -1,0 +1,36 @@
+digraph DriverLayers {
+  // Phân lớp từ boot policy xuống phần cứng. Xanh dương: có trong baseline; xanh lá: driver đã có; vàng có chữ "chưa đóng" hoặc TBD: chưa tích hợp.
+  graph [pad=0.1, bgcolor=white];
+  node [shape=plain, color="#000000"];
+  layers [label=<
+<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="6" color="#000000">
+  <TR>
+    <TD bgcolor="#DAE8FC" WIDTH="92" ROWSPAN="1"><font color="#1F4E79"><b>Lệnh và<BR/>boot policy</b></font></TD>
+    <TD bgcolor="#DAE8FC" WIDTH="86"><font color="#1F4E79"><b>bootmenu<BR/>run</b></font></TD>
+    <TD bgcolor="#DAE8FC" WIDTH="86"><font color="#1F4E79"><b>fdt<BR/>cp.b, md</b></font></TD>
+    <TD bgcolor="#DAE8FC" WIDTH="86"><font color="#1F4E79"><b>booti<BR/>bootm</b></font></TD>
+    <TD bgcolor="#DAE8FC" WIDTH="86"><font color="#1F4E79"><b>sf, env<BR/>saveenv</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#DAE8FC"><font color="#1F4E79"><b>Subsystem</b></font></TD>
+    <TD bgcolor="#DAE8FC"><font color="#1F4E79"><b>Environment<BR/>env/sf.c</b></font></TD>
+    <TD bgcolor="#DAE8FC"><font color="#1F4E79"><b>FDT, FIT<BR/>image-fit.c</b></font></TD>
+    <TD bgcolor="#DAE8FC"><font color="#1F4E79"><b>SPI-mem<BR/>SPI-NOR</b></font></TD>
+    <TD bgcolor="#FFF2CC"><font color="#7F6000"><b>block, net<BR/>chưa đóng</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#DAE8FC"><font color="#1F4E79"><b>Driver</b></font></TD>
+    <TD bgcolor="#D5E8D4"><font color="#1E5631"><b>UART<BR/>sifive,uart0</b></font></TD>
+    <TD bgcolor="#D5E8D4"><font color="#1E5631"><b>PS QSPI<BR/>zynqmp-qspi</b></font></TD>
+    <TD bgcolor="#D5E8D4"><font color="#1E5631"><b>External SPI<BR/>sifive,spi0</b></font></TD>
+    <TD bgcolor="#FFF2CC"><font color="#7F6000"><b>eMMC, Ethernet<BR/>I2C, CSU mailbox<BR/>chưa đóng</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#DAE8FC"><font color="#1F4E79"><b>Phần cứng</b></font></TD>
+    <TD bgcolor="#DAE8FC"><font color="#1F4E79"><b>0x10020000</b></font></TD>
+    <TD bgcolor="#DAE8FC"><font color="#1F4E79"><b>0xFF0F0000</b></font></TD>
+    <TD bgcolor="#DAE8FC"><font color="#1F4E79"><b>0x10030000</b></font></TD>
+    <TD bgcolor="#FFF2CC"><font color="#7F6000"><b>controller, clock<BR/>pinmux: TBD_HW</b></font></TD>
+  </TR>
+</TABLE>>];
+}

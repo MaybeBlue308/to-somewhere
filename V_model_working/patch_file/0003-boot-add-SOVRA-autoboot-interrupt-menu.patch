@@ -1,0 +1,100 @@
+From bf0014fe9dcd6f260cbc5c8901ba49a4ff6ff10a Mon Sep 17 00:00:00 2001
+From: Porting work <porting.invalid@example.invalid>
+Date: Mon, 2 Nov 2026 08:56:55 +0700
+Subject: [PATCH 3/8] boot: add SOVRA autoboot interrupt menu
+
+---
+ board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env |  5 +++--
+ boot/Kconfig                                |  6 ++++++
+ common/autoboot.c                           | 14 +++++++++++---
+ configs/viettel_sovra_rocket_deconfig              |  3 ++-
+ 4 files changed, 22 insertions(+), 6 deletions(-)
+
+diff --git a/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env b/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env
+index 08dc692f87d..fbd2fd9c20b 100644
+--- a/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env
++++ b/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env
+@@ -2,12 +2,13 @@ stdin=serial
+ stdout=serial
+ stderr=serial
+ 
+-bootdelay=3
++bootdelay=1
+ bootcmd=run boot_qspi
+ boot_targets=qspi
+ menucmd=bootmenu -1
+ bootmenu_0=Boot from QSPI=run boot_qspi
+-bootmenu_1=U-boot console=echo U-Boot console
++bootmenu_1=Boot from eMMC=echo eMMC controller unavailable; false
++bootmenu_2=U-boot console=echo U-Boot console
+ 
+ kernel_addr_r=0x81000000
+ fdt_addr_r=0x82000000
+diff --git a/boot/Kconfig b/boot/Kconfig
+index fbc49c5bca4..04d605211e8 100644
+--- a/boot/Kconfig
++++ b/boot/Kconfig
+@@ -1366,6 +1366,12 @@ config AUTOBOOT_MENUKEY
+ 	  For example, 33 means "!" in ASCII, so pressing ! at boot would take
+ 	  this action.
+ 
++config VIETTEL_SOVRA_ROCKET_MENU_ON_ABORT
++	bool "Open SOVRA boot menu when autoboot is interrupted"
++	depends on TARGET_VIETTEL_SOVRA_ROCKET && CMD_BOOTMENU && !AUTOBOOT_KEYED
++	help
++	  Run menucmd when a key interrupts the autoboot countdown.
++
+ config AUTOBOOT_MENU_SHOW
+ 	bool "Show a menu on boot"
+ 	depends on CMD_BOOTMENU
+diff --git a/common/autoboot.c b/common/autoboot.c
+index 5d331991c19..551ac287764 100644
+--- a/common/autoboot.c
++++ b/common/autoboot.c
+@@ -486,10 +486,14 @@ const char *bootdelay_process(void)
+ 
+ void autoboot_command(const char *s)
+ {
++	bool aborted = false;
++
+ 	debug("### main_loop: bootcmd=\"%s\"\n", s ? s : "<UNDEFINED>");
+ 
+-	if (s && (stored_bootdelay == -2 ||
+-		 (stored_bootdelay != -1 && !abortboot(stored_bootdelay)))) {
++	if (s && stored_bootdelay != -1 && stored_bootdelay != -2)
++		aborted = abortboot(stored_bootdelay);
++
++	if (s && stored_bootdelay != -1 && !aborted) {
+ 		bool lock;
+ 		int prev;
+ 
+@@ -504,7 +508,11 @@ void autoboot_command(const char *s)
+ 			disable_ctrlc(prev);	/* restore Ctrl-C checking */
+ 	}
+ 
+-	if (IS_ENABLED(CONFIG_AUTOBOOT_USE_MENUKEY) &&
++	if (IS_ENABLED(CONFIG_VIETTEL_SOVRA_ROCKET_MENU_ON_ABORT) && aborted) {
++		s = env_get("menucmd");
++		if (s)
++			run_command_list(s, -1, 0);
++	} else if (IS_ENABLED(CONFIG_AUTOBOOT_USE_MENUKEY) &&
+ 	    menukey == AUTOBOOT_MENUKEY) {
+ 		s = env_get("menucmd");
+ 		if (s)
+diff --git a/configs/viettel_sovra_rocket_deconfig b/configs/viettel_sovra_rocket_deconfig
+index 809ee91b2ed..2eb35a4d5c3 100644
+--- a/configs/viettel_sovra_rocket_deconfig
++++ b/configs/viettel_sovra_rocket_deconfig
+@@ -17,7 +17,8 @@ CONFIG_FIT=y
+ # CONFIG_FIT_SIGNATURE is not set
+ CONFIG_USE_BOOTCOMMAND=y
+ CONFIG_BOOTCOMMAND="run boot_qspi"
+-CONFIG_BOOTDELAY=3
++CONFIG_BOOTDELAY=1
++CONFIG_VIETTEL_SOVRA_ROCKET_MENU_ON_ABORT=y
+ CONFIG_CMD_BOOTI=y
+ CONFIG_CMD_BOOTMENU=y
+ CONFIG_CMD_FDT=y
+-- 
+2.43.0
+

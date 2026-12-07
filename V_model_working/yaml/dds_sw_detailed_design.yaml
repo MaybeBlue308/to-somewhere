@@ -1,0 +1,1986 @@
+doc_type: DDS
+doc_name: SW-Software-Detailed-Design
+title: THIẾT KẾ CHI TIẾT PHẦN MỀM U-BOOT
+version: V0.1
+status: Draft
+date: '2026-11-26'
+item_fields:
+- - source_location
+  - Vị trí mã
+- - declaration
+  - Khai báo
+- - parameters
+  - Tham số
+- - description
+  - Phát biểu
+- - return_value
+  - Giá trị trả về
+- - call_context
+  - Ngữ cảnh gọi
+- - algorithm
+  - Thuật toán
+- - figure
+  - Hình vẽ (nếu có)
+- - refines
+  - Chi tiết hóa
+- - implements
+  - Hiện thực
+- - design_status
+  - Trạng thái thiết kế
+- - note
+  - Ghi chú
+approvals:
+  prepared:
+    name: Nguyễn Đăng Khoa
+    date: '2026-11-26'
+  reviewed:
+    name: ''
+    date: ''
+  approved:
+    name: ''
+    date: ''
+history:
+- version: V0.1
+  date: '2026-11-26'
+  author: Nguyễn Đăng Khoa
+  change: Tạo mới tài liệu thiết kế U-boot theo chuẩn V-model
+sections:
+- heading: Tóm tắt kỹ thuật
+  role: introduction
+  body:
+  - p: Tài liệu này chuyển các quyết định cấp trên thành thuật toán, hợp đồng dữ liệu và điều kiện lỗi để kỹ sư
+      có thể triển khai và review. Source baseline hiện có đường raw PS-QSPI đến DDR rồi gọi `booti`, cùng backend
+      Environment redundant trên external SPI NOR. FIT signature được bật và có host helper tạo signed FIT/control-DTB,
+      nhưng boot policy mặc định chưa gọi `bootm`; U-Boot chưa có RoT mailbox client, dù opcode và register map
+      đã được mô tả.
+  - table:
+      id: dd_engineering_summary
+      caption: Đường xử lý chính và tiêu chí dừng
+      cols:
+      - Giai đoạn
+      - Thiết kế
+      - Điều kiện dừng
+      widths:
+      - 3.8
+      - 7.2
+      - 5.5
+      rows:
+      - - Nhận đầu vào
+        - Đọc FDT, Image và initramfs từ các offset QSPI đã cấu hình
+        - FDT/magic/metadata không hợp lệ
+      - - Chuẩn bị DDR
+        - Baseline tính kích thước rồi copy; kiểm range, overflow và overlap là bước thiết kế phải bổ sung trước
+          copy
+        - Hiện chỉ lỗi lệnh copy có thể dừng nhánh; chưa có verdict range/overlap
+      - - Handoff
+        - Cập nhật FDT cuối cùng và gọi `booti` với Kernel, initramfs và FDT
+        - Tiền điều kiện thiếu hoặc `booti` trả về
+      - - Khởi động sản phẩm
+        - Báo step 3, nạp file FIT đã ký RoT, RoT VERIFY_IMAGE trên toàn FIT, rồi `bootm` trên vùng đã xác thực
+        - Report, kích thước, response RoT, timeout hoặc `bootm` lỗi
+  - note: Các kiểm tra range, overflow và overlap là thiết kế bắt buộc cần bổ sung; script baseline hiện mới kiểm
+      tra FDT, Image magic và metadata initramfs.
+- heading: Điều kiện hoàn thành thiết kế
+  role: conventions
+  body:
+  - table:
+      id: dd_definition_of_done
+      caption: Các đầu vào phải được chốt trước khi triển khai cho sản phẩm
+      cols:
+      - Hạng mục
+      - Đầu ra cần có
+      - Trạng thái hiện tại
+      widths:
+      - 4.1
+      - 7.0
+      - 5.4
+      rows:
+      - - Bản đồ bộ nhớ
+        - Nguồn/đích, kích thước tối đa, vùng cấm và quy tắc chồng lấn
+        - Có địa chỉ trong baseline; dung lượng DDR khả dụng, giới hạn runtime và overlap cần chốt và cần evidence
+          phần cứng
+      - - Flash layout
+        - Một layout cho artifact và một layout cho Environment trên đúng chip
+        - Artifact dùng PS-QSPI aperture; Environment dùng SPI bus 1/CS 0, 0x00700000/0x00780000 trong defconfig;
+          cần evidence erase/readback
+      - - Boot policy
+        - Nguồn được phép, thứ tự, fallback và profile raw/FIT
+        - Raw QSPI có trong baseline; production chưa chốt
+      - - Giao tiếp bảo mật
+        - Key policy, manifest ABI, CSU request/response, timeout và mã lỗi
+        - TBD
+      - - Bằng chứng kiểm thử
+        - Test vector, raw log, artifact hash và board revision
+        - Chưa có trong tài liệu thiết kế
+- heading: Phạm vi triển khai
+  role: conventions
+  body:
+  - p: Tài liệu tách đường raw QSPI đã có trong baseline khỏi eMMC, Ethernet, FIT và RoT/CSU đang ở mức thiết kế
+      mục tiêu. Sơ đồ không biến nhánh mục tiêu thành bằng chứng triển khai. Địa chỉ và timeout chưa được xác nhận
+      giữ TBD_HW/TBD_PRODUCT.
+  - p: Baseline U-Boot v2024.01 được xác định theo revision của bản phát hành. Các vị trí mã ở bảng DD là đường
+      dẫn tương đối trong repo; phiên bản, cấu hình và artifact dùng để kiểm thử phải được ghi trong báo cáo từng
+      lần chạy.
+- heading: Mã nguồn triển khai và quy tắc tham chiếu
+  role: conventions
+  body:
+  - p: Mỗi DD được đối chiếu với file, symbol, cấu hình hoặc Device Tree của baseline. Tên hàm được ghi khi đã xác
+      định trực tiếp; phần chưa có implementation hoặc chưa có hợp đồng phần cứng được ghi TBD, không suy đoán tên
+      hàm.
+  - table:
+      id: dd_source_map
+      caption: Danh mục file nguồn và phân bổ Detail Design
+      cols:
+      - File
+      - Vai trò
+      - Module (UBOOT-SWS)
+      - DD
+      widths:
+      - 5.1
+      - 5.0
+      - 4.0
+      - 4.0
+      rows:
+      - - configs/viettel_sovra_rocket_deconfig
+        - Cấu hình build, boot delay, FIT/RSA/SHA-256, MMC/NET enablement, Environment layout
+        - UBOOT-SWS-003, UBOOT-SWS-004, UBOOT-SWS-006, UBOOT-SWS-007, UBOOT-SWS-011
+        - UBOOT-SDD-BOOT-008, UBOOT-SDD-ENV-002..004, UBOOT-SDD-IMG-001..002
+      - - board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env
+        - Boot policy, raw QSPI loader, runtime addresses và error path
+        - UBOOT-SWS-003, UBOOT-SWS-006, UBOOT-SWS-009, UBOOT-SWS-012, UBOOT-SWS-014
+        - UBOOT-SDD-BOOT-002..003, UBOOT-SDD-BOOT-006..007, UBOOT-SDD-ERR-003..004, UBOOT-SDD-MEM-001..002
+      - - board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.c
+        - Board hook và board identification console
+        - UBOOT-SWS-002, UBOOT-SWS-013
+        - UBOOT-SDD-BOOT-002, UBOOT-SDD-DRV-001, UBOOT-SDD-ERR-003
+      - - include/configs/viettel_sovra_rocket.h
+        - Đăng ký boot target QSPI và bootcmd_qspi
+        - UBOOT-SWS-003, UBOOT-SWS-015
+        - UBOOT-SDD-BOOT-002..003
+      - - common/autoboot.c
+        - Xử lý countdown, abort và boot menu
+        - UBOOT-SWS-003, UBOOT-SWS-013, UBOOT-SWS-015
+        - UBOOT-SDD-BOOT-002, UBOOT-SDD-ERR-004
+      - - env/sf.c
+        - Đọc/ghi redundant Environment trên SPI NOR
+        - UBOOT-SWS-004, UBOOT-SWS-011
+        - UBOOT-SDD-ENV-002..004
+      - - arch/riscv/dts/viettel-sovra-rocket.dts
+        - CPU, DDR, UART, PS QSPI aperture và external SPI NOR
+        - UBOOT-SWS-005, UBOOT-SWS-011, UBOOT-SWS-014
+        - UBOOT-SDD-DRV-001..002, UBOOT-SDD-ENV-002, UBOOT-SDD-MEM-001..002
+      - - tools/sovra-sign-fit.py
+        - Host helper ký FIT và thêm public key vào control-DTB
+        - UBOOT-SWS-007
+        - UBOOT-SDD-IMG-001..002, UBOOT-SDD-SEC-001
+      - - cmd/booti.c; cmd/bootm.c; boot/image-fit.c
+        - U-Boot handoff raw Image và parser/verification FIT
+        - UBOOT-SWS-006, UBOOT-SWS-007, UBOOT-SWS-014
+        - UBOOT-SDD-BOOT-007..008, UBOOT-SDD-IMG-001..002
+      - - 'TBD: arch/riscv startup/OpenSBI handoff'
+        - Ranh giới nhận a0/a1 và privilege mode trước board code
+        - UBOOT-SWS-001, UBOOT-SWS-009
+        - UBOOT-SDD-BOOT-001
+      - - 'TBD: drivers/mmc/; net/; drivers/i2c/; CSU mailbox'
+        - Các nhánh eMMC, Ethernet debug, I2C/EEPROM và RoT/CSU chưa có implementation trong profile
+        - UBOOT-SWS-005, UBOOT-SWS-008, UBOOT-SWS-016
+        - UBOOT-SDD-BOOT-004..005, UBOOT-SDD-DRV-003..005, UBOOT-SDD-SEC-002..011
+  - note: Tham chiếu file/symbol chỉ xác nhận vị trí triển khai, không thay thế yêu cầu hành vi, điều kiện pass
+      hoặc bằng chứng test.
+- heading: Nguyên lý xử lý image và bộ nhớ
+  role: data
+  body:
+  - p: Linux Image, DTB và initramfs là ba artifact độc lập của profile raw. Image chứa header của kernel RISC-V;
+      DTB mô tả phần cứng và có vùng `/chosen` chứa tham số boot; initramfs là dữ liệu nạp cùng kernel. Header hoặc
+      FDT hợp lệ về cấu trúc chỉ cho phép đọc metadata và chuẩn bị lệnh boot, chưa chứng minh image đến từ nguồn
+      tin cậy.
+  - p: Mỗi artifact có một khoảng nguồn trên PS QSPI và một khoảng đích trong DDR. Với cặp địa chỉ và kích thước,
+      ranh giới thiết kế là đoạn từ start đến start cộng size, loại trừ điểm cuối. DD yêu cầu kiểm tra overflow/range/overlap
+      trước copy; source `boot_qspi` hiện mới kiểm tra FDT, Image magic và initramfs metadata rồi thực hiện `cp.b`,
+      chưa có routine riêng chứng minh đầy đủ các bất biến này.
+  - p: Kích thước DTB lấy từ `totalsize`, kích thước Kernel đọc từ header Image, còn kích thước initramfs được tính
+      từ `linux,initrd-end` trừ `linux,initrd-start` trong DTB nguồn. Nếu start và end đảo thứ tự hoặc metadata
+      trỏ ra ngoài vùng hợp lệ, phép trừ và `cp.b` có thể dùng kích thước sai; DD cần chặn trường hợp này trước
+      khi tích hợp. Với kích thước ví dụ 15.440.896 byte, Kernel kết thúc tại 0x81EB9C00, chỉ còn 1,27 MiB trước
+      `fdt_addr_r`; một Kernel lớn hơn 16 MiB sẽ đè lên DTB nếu không có kiểm tra chồng lấn.
+  - table:
+      id: dd_memory_transfer
+      caption: Ba cặp nguồn và đích của đường raw QSPI; độ dài phải được kiểm tra trước copy
+      cols:
+      - Artifact
+      - Nguồn PS QSPI
+      - Kích thước copy
+      - Đích DDR
+      widths:
+      - 2.8
+      - 4.4
+      - 5.0
+      - 4.3
+      rows:
+      - - DTB
+        - '`qspi_dtb_addr` = 0xC0500000'
+        - '`fdt_size` = totalsize của FDT nguồn'
+        - '`fdt_addr_r` = 0x82000000'
+      - - Linux Image
+        - '`qspi_kernel_addr` = 0xC0600000'
+        - '`kernel_size` = u32 tại Image cộng 0x10'
+        - '`kernel_addr_r` = 0x81000000'
+      - - initramfs
+        - '`qspi_rootfs_addr` = 0xC1A00000'
+        - '`rootfs_size` = initrd-end trừ initrd-start'
+        - '`ramdisk_addr_r` = 0x84000000'
+- heading: Thiết kế đường boot QSPI hiện hành
+  role: overview
+  body:
+  - p: 'Boot policy chỉ định nguồn; loader không tự lựa chọn nguồn khác khi một bước lỗi. `boot_qspi` là chuỗi lệnh
+      ở board Environment: kiểm tra metadata tại nguồn, tính kích thước, copy sang DDR rồi gọi `booti`. Mỗi bước
+      phụ thuộc kết quả của bước trước. Sơ đồ dưới đây biểu diễn cả ba điểm có thể quay về nhánh lỗi, gồm trường
+      hợp `booti` trả quyền điều khiển.'
+  - figure:
+      id: dd_qspi_path
+      src: s4_2.png
+      caption: Kiểm tra, copy và handoff trên đường raw QSPI
+      width: 12.5
+  - code:
+      lang: text
+      text: "boot_qspi():\n  validate_fdt_and_image_header()\n  derive_fdt_kernel_initramfs_sizes()\n  validate_no_overflow()\
+        \            # bắt buộc bổ sung\n  validate_source_and_ddr_ranges()   # bắt buộc bổ sung\n  validate_no_overlap()\
+        \              # bắt buộc bổ sung\n  copy_fdt_kernel_initramfs_to_ddr()\n  prepare_final_fdt()\n  booti(kernel,\
+        \ initramfs, fdt)\n  fail(booti_returned)\n\non_any_error(reason):\n  record(reason)\n  print_to_console()\n\
+        \  keep_control_in_u_boot()\n"
+  - table:
+      id: dd_boot_steps
+      caption: Thứ tự xử lý và nhánh lỗi trong `boot_qspi`
+      cols:
+      - Bước
+      - Xử lý đang có
+      - Khi thất bại
+      widths:
+      - 2.0
+      - 8.2
+      - 6.3
+      rows:
+      - - '1'
+        - '`distro_bootcmd` hoặc menu gọi `bootcmd_qspi`, rồi gọi `boot_qspi`'
+        - Giữ quyền điều khiển ở U-Boot
+      - - '2'
+        - '`check_dtb` kiểm tra FDT tại nguồn; `check_kernel` đọc magic Image tại offset +0x38'
+        - Ghi `boot_errmsg`; gọi `boot_fail`
+      - - '3'
+        - '`get_rootfs_size` lấy đầu/cuối initramfs từ `/chosen` của DTB nguồn'
+        - Thiếu thuộc tính hoặc lệnh thất bại thì dừng boot; biên kích thước chưa kiểm tra đủ
+      - - '4'
+        - Đọc tổng kích thước FDT và kích thước Kernel; `cp.b` ba artifact từ PS QSPI sang DDR
+        - Copy lỗi thì báo lỗi; phải kiểm tra thêm giới hạn vùng nguồn/đích
+      - - '5'
+        - '`booti` nhận Kernel, initramfs và FDT tại địa chỉ runtime'
+        - Nếu `booti` trả về, gán lỗi `booti_returned` rồi về console
+  - p: '`check_dtb` dùng `fdt addr` để xem FDT nguồn có thể được xử lý; `check_kernel` so magic tại offset +0x38
+      của RISC-V Image. `get_rootfs_size` đọc hai thuộc tính initramfs trong `/chosen`. Các bước này là kiểm tra
+      cấu trúc tối thiểu, chưa chứng minh hash hay chữ ký của ba artifact. Kiểm tra biên, chống tràn và overlap
+      trước `cp.b` còn là điều kiện cần đóng khi hoàn thiện UBOOT-SDD-BOOT-003, UBOOT-SDD-MEM-003 và UBOOT-SDD-IMG-001.'
+  - p: '`booti` nhận địa chỉ Kernel, cặp địa chỉ/kích thước initramfs và FDT đã đặt trong DDR. Khi handoff thành
+      công U-Boot không còn điều khiển đường chạy này; nếu `booti` trả về, script gán `booti_returned`, gọi `boot_fail`
+      và quay lại console. Muốn khẳng định Linux boot thành công phải có log và dấu mốc runtime riêng.'
+- heading: Giao tiếp và quyền sở hữu dữ liệu
+  role: interfaces
+  body:
+  - p: Ở mức triển khai, `a0` và `a1` là hợp đồng đầu vào của firmware; biến Environment là hợp đồng giữa boot policy
+      và command; các địa chỉ runtime là hợp đồng giữa loader và `booti`. Bên nhận không được coi một con trỏ hoặc
+      kích thước là hợp lệ chỉ vì bên gửi đã tạo ra nó. Hợp đồng dưới đây nêu giá trị đang dùng và điều kiện còn
+      thiếu.
+  - table:
+      id: dd_interface
+      caption: Hợp đồng giao tiếp của đường raw hiện hành
+      cols:
+      - Ranh giới
+      - Dữ liệu / API
+      - Chủ sở hữu và điều kiện
+      widths:
+      - 4.1
+      - 5.5
+      - 6.9
+      rows:
+      - - OpenSBI đến U-Boot
+        - '`a0`: hart ID; `a1`: FDT pointer'
+        - Firmware nền tảng tạo; U-Boot nhận và kiểm tra trước khi dùng
+      - - Boot policy đến Loader
+        - '`bootcmd_qspi` gọi `boot_qspi`'
+        - Environment/boot policy chọn; Loader phải trả trạng thái lỗi rõ
+      - - PS QSPI đến DDR
+        - Địa chỉ QSPI, đích DDR; kích thước từ header và DTB
+        - Cần bổ sung kiểm tra phạm vi đọc, ghi và duyệt layout nguồn/đích
+      - - U-Boot đến Linux
+        - '`booti` với Kernel, initrd size, FDT'
+        - U-Boot bàn giao khi mọi tiền điều kiện đạt; Linux runtime cần bằng chứng riêng
+      - - U-Boot đến Console
+        - '`boot_errmsg`, `boot_fail`'
+        - U-Boot giữ log lỗi và không nhảy sang image khi load lỗi
+  - p: OpenSBI nhảy tới U-Boot tại `0x80200000`, đặt boot hart ID trong `a0` và con trỏ FDT trong `a1`. Trước Linux
+      handoff, U-Boot phải dùng FDT cuối cùng, cập nhật `/chosen/bootargs` cùng thuộc tính initramfs, rồi truyền
+      boot hart ID và con trỏ FDT theo quy ước RISC-V. Baseline Environment dùng `fdt_addr_r=0x82000000`; giá trị
+      `0x83000000` còn cần xác minh trước phê duyệt.
+  - p: Với lỗi từ một trong các lệnh kiểm tra hoặc copy, `boot_qspi` giữ nguyên nhân trong `boot_errmsg` nếu lệnh
+      con có gán nó, rồi `boot_fail` in lỗi và trả false. Cần review các nhánh lỗi không gán thông điệp riêng, để
+      console không chỉ hiện một lỗi trống hoặc quá chung.
+- heading: Environment và các nhánh có điều kiện
+  role: data
+  body:
+  - p: Environment quyết định lệnh autoboot, địa chỉ nguồn và đích, nên bản lưu sai hoặc một biến không hợp lệ có
+      thể đổi đường boot. Backend Environment dùng external SPI NOR bus 1/CS 0 với hai offset dự phòng; cặp offset
+      0x03fc0000/0x03fe0000 không áp dụng cho backend này. Trước khi cho phép `saveenv`, phải xác nhận dung lượng
+      chip, phân vùng và vùng được bảo vệ trên đúng phần cứng.
+  - figure:
+      id: dd_env_redundancy
+      src: s4_3.png
+      caption: Nguyên lý chọn và cập nhật redundant Environment
+      width: 12.0
+  - table:
+      id: dd_env_boundary
+      caption: Environment backend và các nhánh chưa được đóng
+      cols:
+      - Đường
+      - Thiết kế hoặc cấu hình
+      - Điều kiện trước khi dùng
+      widths:
+      - 3.5
+      - 6.2
+      - 6.8
+      rows:
+      - - Environment
+        - External SPI NOR, SiFive SPI bus 1/CS 0; hai bản tại `0x00700000` và `0x00780000`, size `0x20000`
+        - Đã có `env_sf_load()`/`env_sf_save()` và kiểm tra geometry/readback trong source; cần power-loss/recovery
+          evidence trên đúng NOR
+      - - eMMC / I2C / Ethernet debug
+        - eMMC là media boot; I2C đọc MAC từ EEPROM; Ethernet chỉ load firmware khi debug
+        - Cần controller, driver, Device Tree và quyền debug tương ứng
+      - - FIT verification
+        - '`CONFIG_FIT`, `CONFIG_FIT_SIGNATURE`, RSA và SHA-256 có trong defconfig; `tools/sovra-sign-fit.py` tạo
+          signed FIT/keyed control-DTB'
+        - Đường QSPI/JTAG hiện dùng raw `booti`; cần profile `bootm`, key provisioning và board evidence trước khi
+          gọi là verified boot
+      - - RoT/CSU
+        - Register map và opcode đã mô tả; U-Boot mailbox client và RoT gate vẫn là mục tiêu ở UBOOT-SDD-SEC-*
+        - 'TBD_HW/TBD_PRODUCT: base/PMP, profile, cache/DMA, key, timeout và test vector'
+  - p: CRC giúp phát hiện Environment hỏng, còn cờ trạng thái giúp chọn bản mới/hợp lệ giữa hai vùng. Cơ chế dự
+      phòng chỉ có ý nghĩa khi trình tự erase, write và đổi trạng thái chịu được mất nguồn. Chi tiết đó thuộc backend
+      U-Boot và driver flash; tài liệu dự án phải kiểm tra trên đúng loại NOR thay vì suy từ việc `CONFIG_ENV_REDUNDANT`
+      được bật.
+- heading: 'FIT verified boot: capability, quy trình và ranh giới'
+  role: risks
+  body:
+  - p: Baseline `configs/viettel_sovra_rocket_deconfig` đã bật `CONFIG_FIT`, `CONFIG_FIT_SIGNATURE`, `CONFIG_RSA`,
+      `CONFIG_RSA_VERIFY` và `CONFIG_SHA256`. Fragment `configs/viettel_sovra_rocket_fit_dev.config` bổ sung `CONFIG_CMD_BOOTM`
+      và tắt legacy image format. Vì vậy U-Boot có capability phân tích FIT, kiểm tra hash/chữ ký RSA-SHA256 và
+      thực thi `bootm` khi profile FIT được chọn.
+  - table:
+      id: dd_fit_verified_boundary
+      caption: Bằng chứng FIT đã có và điều kiện không được suy diễn
+      cols:
+      - Hạng mục
+      - Bằng chứng source
+      - Kết luận được phép
+      widths:
+      - 3.8
+      - 7.6
+      - 6.0
+      rows:
+      - - Cấu hình verify
+        - '`viettel_sovra_rocket_deconfig`: FIT/FIT_SIGNATURE/RSA/RSA_VERIFY/SHA256; `viettel_sovra_rocket_fit_dev.config`:
+          thêm CMD_BOOTM'
+        - Có capability FIT signature verification; fragment dev không tự provision key hay ép signed policy
+      - - Host signing
+        - '`tools/sovra-sign-fit.py` gọi `mkimage -f -k -K -r`, kiểm `required=conf`, `algo=sha256,rsa2048`, rồi
+          gọi `fit_check_sign`'
+        - Có thể xuất signed FIT và control-DTB đã chứa public key; helper chỉ publish output sau host verification
+      - - Runtime parser
+        - '`cmd/bootm.c`, `boot/image-fit.c`: nhận FIT, kiểm format/hash và xử lý configuration/signature'
+        - Được dùng khi runtime gọi `bootm` với FIT và U-Boot chạy control-DTB đã khóa key
+      - - Raw default
+        - '`viettel_sovra_rocket.env` hiện raw-QSPI copy Kernel/DTB/initramfs rồi gọi `booti`'
+        - Không được gọi raw-QSPI default là verified boot; không fallback raw image sau FIT/signature failure
+  - p: 'Quy trình host đã hiện thực: chuẩn bị ITS, control-DTB, cặp `<key>.key`/`<key>.crt`, `mkimage`, `fit_check_sign`,
+      key-name và configuration name; chạy `tools/sovra-sign-fit.py`. Helper padding control-DTB, ký FIT, chèn public
+      key vào node `/signature/key-<name>`, bắt buộc `required = "conf"` và `algo = "sha256,rsa2048"`, sau đó tự
+      kiểm signed ITB bằng control-DTB vừa tạo. Private key không được đưa vào repository hay artifact CI.'
+  - p: 'Chuỗi runtime production cần được đóng riêng: build U-Boot với profile FIT/bootm; đóng gói `u-boot-nodtb.bin`
+      cùng keyed control-DTB đúng cùng build; load FIT vào vùng DDR đã được phê duyệt; gọi `bootm <addr>#<configuration>`;
+      chỉ handoff sau parse, hash và chữ ký configuration thành công. Signature, configuration, key hoặc control-DTB
+      sai phải dừng tại U-Boot với log gốc; không thử `booti` raw như fallback.'
+  - figure:
+      id: dd_fit_target
+      src: s4_4.png
+      caption: Chuỗi tạo FIT trên host, ký RoT, ghi QSPI, rồi U-Boot verify và bootm
+      width: 14.5
+  - p: 'Để kết luận verified boot runtime cần giữ evidence theo commit: hash ITS/FIT/keyed control-DTB/U-Boot binary,
+      output `fit_check_sign`, `.config` thực tế, log `bootm` PASS, và negative vectors (FIT bị sửa, chữ ký sai,
+      key/config sai, control-DTB không có required key). Board boot, chain-of-trust và CSU/RoT verdict vẫn là evidence
+      riêng; không thể suy từ `CONFIG_FIT_SIGNATURE` hoặc host checker PASS.'
+- heading: Manifest và giao tiếp CSU
+  role: design
+  body:
+  - p: Hợp đồng Boot Service RoT dùng header 0x40 byte tại ADDR1, tiếp theo là khóa công khai đính kèm nếu có và
+      signature; payload nằm riêng ở signed load_address. Đây không phải header FIT của U-Boot. RoT kiểm header_crc32
+      của byte 0x00..0x2F, chữ ký, key và anti-rollback; image_crc32 ở 0x0C chỉ để tham khảo và không được RoT kiểm.
+      U-Boot chỉ tiền kiểm buffer/địa chỉ, chuẩn bị cache rồi dùng verdict RoT.
+  - table:
+      id: dd_manifest
+      caption: Các trường manifest 0x40 byte theo đặc tả đầu vào
+      cols:
+      - Offset
+      - Size
+      - Field
+      - Kiểm tra bắt buộc
+      widths:
+      - 1.8
+      - 1.4
+      - 4.1
+      - 9.2
+      rows:
+      - - '0x00'
+        - 4 B
+        - magic
+        - Khớp giá trị cấu hình
+      - - '0x04'
+        - 2 B
+        - manifest_version
+        - Chỉ chấp nhận version được hỗ trợ
+      - - '0x06'
+        - 2 B
+        - header_size
+        - Bằng chính xác 0x40
+      - - '0x08'
+        - 4 B
+        - image_size
+        - Khác 0; không overflow; source range hợp lệ
+      - - '0x0C'
+        - 4 B
+        - image_crc32
+        - Chỉ để tham khảo; RoT không kiểm CRC payload
+      - - '0x10'
+        - 8 B
+        - load_address
+        - Nằm trong vùng policy cho phép; không chồng CSU/mailbox
+      - - '0x18'
+        - 8 B
+        - entry_address
+        - Nằm trong image hoặc vùng executable hợp lệ
+      - - '0x20'
+        - 4 B
+        - flags
+        - Reject bit chưa định nghĩa
+      - - '0x24'
+        - 4 B
+        - monotonic_version
+        - So với persistent anti-rollback state
+      - - '0x28'
+        - 4 B
+        - platform_id
+        - Khớp platform được cấu hình
+      - - '0x2C'
+        - 2 B
+        - image_type
+        - Khớp step kế tiếp trong profile RoT-FW
+      - - '0x2E'
+        - 2 B
+        - reserved0
+        - Bằng 0
+      - - '0x30'
+        - 4 B
+        - header_crc32
+        - CRC bytes 0x00 đến 0x2F trước parse sâu
+      - - '0x34'
+        - 2 B
+        - signature_algorithm
+        - Đặc tả yêu cầu Ed25519
+      - - '0x36'
+        - 2 B
+        - key_slot
+        - Slot tồn tại và được policy cho phép
+      - - '0x38'
+        - 1 B
+        - attach_public_key
+        - Chỉ nhận 0 hoặc 1
+      - - '0x39'
+        - 1 B
+        - key_digest_alg
+        - Nhất quán với key mode
+      - - '0x3A'
+        - 2 B
+        - public_key_size
+        - Nhất quán với key mode
+      - - '0x3C'
+        - 4 B
+        - reserved1
+        - Bằng 0 với ABI version 1
+  - table:
+      id: dd_rot_mailbox
+      caption: Hợp đồng thanh ghi Boot Service RoT
+      cols:
+      - Offset
+      - Thanh ghi
+      - Nội dung U-Boot dùng
+      widths:
+      - 2.0
+      - 3.5
+      - 10.8
+      rows:
+      - - '0x00'
+        - CMD
+        - OPCODE[15:0], PROTO_VER[19:16]=1, IRQ_EN[31]=0; ghi cuối
+      - - '0x04'
+        - PARAM
+        - Tham số opcode; REPORT step tại [7:0]; VERIFY START[0], core_id[15:8]
+      - - 0x08..0x14
+        - ADDR1/ADDR2
+        - Hai địa chỉ 64-bit; mỗi địa chỉ ghi đủ LO và HI
+      - - '0x18'
+        - CTRL
+        - ABORT bit0; RSP_ACK bit1, kể cả response lỗi
+      - - '0x1C'
+        - STATUS
+        - BUSY, RSP_READY, ERROR, ABORT_PEND, WR_REJECT, ERR_CAT, RSP_LEN(byte)
+      - - '0x24'
+        - RDATA
+        - FIFO response, word 0 là info; chỉ đọc sau RSP_READY
+  - p: Kênh mailbox có bốn trạng thái. BUSY bằng 1 từ lúc U-Boot ghi CMD tới khi U-Boot ghi RSP_ACK hoặc RoT xác
+      nhận abort, nên BUSY bằng 0 tương đương IDLE. Khi BUSY, mọi lần ghi vào CMD, PARAM, ADDR1, ADDR2 bị bỏ qua
+      và đặt WR_REJECT. Thiếu RSP_ACK thì kênh bị giữ BUSY vĩnh viễn.
+  - figure:
+      id: dd_rot_channel_state
+      src: s4_5.png
+      caption: Trạng thái kênh boot mailbox và hành động U-Boot được phép ở từng trạng thái
+      width: 16.0
+  - p: 'Hình dưới chi tiết hóa bảy bước gọi lệnh của RoT: chờ IDLE, ghi tham số, ghi CMD, chờ RSP_READY, đọc STATUS,
+      đọc RDATA và RSP_ACK, cùng nhánh timeout. Timeout luôn là FAIL, kể cả khi response tới sau abort mang info
+      bằng 0. Hành vi khi response tới đúng lúc U-Boot ghi ABORT còn mở phía RoT (OP-01, OP-07); U-Boot phải chịu
+      được cả hai kết quả và luôn trả kênh về IDLE trước giao dịch tiếp.'
+  - figure:
+      id: dd_rot_transaction
+      src: s4_6.png
+      caption: Trình tự một giao dịch Boot Service do rot_submit thực hiện
+      width: 16.0
+  - p: Giao dịch mailbox đầu tiên của U-Boot là REPORT_STAGE_COMPLETE opcode 0x0105 với PARAM[7:0]=3 (step của U-Boot
+      trong profile SOVRA), ADDR1=ADDR2=0, theo bản release của RoT. Sau report PASS, U-Boot gửi GET_VERSION (0x0501)
+      kiểm protocol 1 và capability VERIFY_IMAGE bit0, rồi GET_BOOT_STATE (0x0102) kiểm boot_state STEP_3_OK, profile_id
+      và next_step 4; cả hai response có RSP_LEN=20. RoT-FW hiện chỉ quảng bá VERIFY_IMAGE, không quảng bá FIT_BUNDLE
+      bit4. U-Boot S-mode dùng MMIO 32-bit đơn và polling STATUS.RSP_READY, không WFI/IRQ. Chờ BUSY=0; ghi PARAM/ADDR1/ADDR2
+      và zero các trường không dùng; barrier; ghi CMD cuối; đọc một STATUS snapshot, kiểm RSP_LEN theo opcode, đọc
+      RDATA rồi RSP_ACK ngay cả khi lỗi. Không có request ID. PASS chỉ khi ERROR=ERR_CAT=WR_REJECT=info=0 và RSP_LEN
+      hợp lệ. VERIFY_IMAGE opcode 0x0101 nhận ADDR1 là header+signature, START=0, core_id=0xFF, ADDR2=0; request
+      không mang size hay thuật toán.
+  - p: 'Giới hạn hiện tại: profile SOVRA trong RoT source là ID 3 với SPL step2, FIT_META step3, KERNEL step4, khác
+      ví dụ profile ID 2 trong hướng dẫn. RoT-FW hiện trả DENIED cho FIT_META, nên chính step 3 (bundle OpenSBI,
+      U-Boot, DTB do SPL gửi) chưa thể đạt và U-Boot chưa có boot state hợp lệ để báo step 3. `configs/sovra/prj.conf`
+      của RoT đặt ROT_MAX_IMAGE_LEN 64 KiB và window thực thi 128 KiB tại 0x10000000, nên một file FIT hàng chục
+      MiB tại DDR 0x8xxxxxxx sẽ bị từ chối. Base MMIO, PMP S-mode, timeout, cache coherency và xử lý abort/response
+      race còn TBD. flush_dcache_range của RISC-V baseline là weak no-op. RoT-FW development có thể ghi log rồi
+      bỏ qua ROLLBACK, UNTRUSTED_KEY và SIGNATURE_INVALID; chỉ production test mới là bằng chứng bảo mật.'
+- heading: Thiết kế secure boot với RoT trong U-Boot
+  role: design
+  body:
+  - p: 'Trình tự dưới đây là thiết kế đích của profile secure. Nó thay đường raw QSPI ở bước nạp và handoff, nhưng
+      giữ cách đọc QSPI qua aperture: `cp.b` chỉ còn là cách đưa file FIT đã ký vào DDR, không phải đường boot.
+      File ký có dạng header 0x40, public key nếu đính kèm, chữ ký Ed25519 0x40, rồi FIT. Gọi độ dài ba phần đầu
+      là region_len (0x80 khi khóa nằm trong efuse, 0xA0 khi đính kèm). Copy cả file tới `fit_addr - region_len`
+      thì ADDR1 bằng địa chỉ đó và FIT nằm đúng `load_address` đã ký. Trong lúc RoT kiểm tra, vùng này bị khóa ghi;
+      U-Boot chỉ polling STATUS nên không ghi vào đó. RoT xác thực trước, sau đó `bootm fit_addr#conf` mới parse
+      và copy subimage. Hook `board_preboot_os()` trả `void` nên không dùng được để chặn boot.'
+  - figure:
+      id: dd_secure_boot_flow
+      src: s4_7.png
+      caption: 'Secure boot trong U-Boot: REPORT trước, RoT xác thực toàn bộ FIT, rồi mới bootm'
+      width: 12.0
+  - table:
+      id: dd_secure_boot_steps
+      caption: Bước, điều kiện đạt và căn cứ của secure boot trong U-Boot
+      cols:
+      - Bước
+      - Điều kiện đạt
+      - Căn cứ hoặc trạng thái
+      widths:
+      - 4.0
+      - 7.0
+      - 5.5
+      rows:
+      - - REPORT_STAGE_COMPLETE(3)
+        - Giao dịch mailbox đầu tiên, gửi ngay sau khi driver mailbox khởi tạo; info bằng 0
+        - Hướng dẫn Boot Service RoT mục 6.7; đã chốt 2026-11-23
+      - - GET_VERSION, GET_BOOT_STATE
+        - PROTO_VER 1, capability VERIFY_IMAGE; boot state STEP_3_OK, next_step 4
+        - Hướng dẫn Boot Service RoT mục 6.4, 6.5
+      - - Nạp file FIT đã ký
+        - Đọc header ở đầu file trên QSPI, tính region_len từ attach_public_key và public_key_size; kiểm region_len
+          + image_size nằm trong vùng `fit_addr` đã duyệt, không chồng U-Boot, đích Kernel, FDT, initramfs; copy
+          tới `fit_addr - region_len`
+        - Chưa có kiểm range trong baseline; image_size chưa được tin trước verify
+      - - Chuẩn bị request
+        - ADDR1 bằng `fit_addr - region_len` căn 8 byte (region_len 0x80 khi khóa nằm trong efuse, 0xA0 khi đính
+          kèm); clean cache vùng header và toàn bộ FIT
+        - '`flush_dcache_range` RISC-V baseline là hàm rỗng, TBD'
+      - - VERIFY_IMAGE
+        - ERROR, ERR_CAT, WR_REJECT, info bằng 0; RSP_LEN bằng 4; không timeout
+        - Hướng dẫn Boot Service RoT mục 6.3, 7.2
+      - - '`bootm start` tới `prep`'
+        - Parse FIT tại `fit_addr`, copy Kernel về `load` của FIT, FDT và initramfs; chữ ký FIT của U-Boot nếu policy
+          giữ
+        - Không dùng `booti`, vì `booti` dời Image về `ram_base + text_offset`
+      - - '`bootm go`'
+        - Không có lần ghi nào vào vùng FIT từ verify tới khi copy xong; a0 là hart ID, a1 là FDT cuối cùng
+        - Policy KERNEL không khóa vùng nhớ
+  - table:
+      id: dd_fit_rot_layout
+      caption: File FIT ký RoT trên QSPI và vị trí trong DDR khi gửi VERIFY_IMAGE
+      cols:
+      - Phần của file
+      - Kích thước
+      - Vị trí trong DDR
+      - Xử lý
+      widths:
+      - 4.8
+      - 2.2
+      - 4.3
+      - 5.2
+      rows:
+      - - Header, image_type 0x07, load = entry = `fit_addr`
+        - '0x40'
+        - '`fit_addr - region_len`, là ADDR1'
+        - RoT đọc bằng DMA; vùng bị khóa ghi khi RoT kiểm tra
+      - - Public key, nếu đính kèm
+        - '0x20'
+        - Ngay sau header
+        - Như header
+      - - Chữ ký Ed25519
+        - '0x40'
+        - Kết thúc ngay trước `fit_addr`
+        - Như header; region_len = 0x80 hoặc 0xA0
+      - - 'FIT `.itb`: metadata, Kernel, DTB Linux, initramfs'
+        - image_size
+        - '`fit_addr`'
+        - RoT hash toàn bộ; không khóa sau verify
+      - - Kernel, FDT, initramfs do `bootm` copy
+        - Theo FIT
+        - '`load` của Kernel, FDT, initramfs'
+        - Copy sau PASS; FDT do `bootm` sửa
+  - p: 'Lệnh tạo file trên host:'
+  - code:
+      lang: text
+      text: "mkimage -f linux.its linux.itb\npython3 tools/make_manifest.py --image linux.itb --output linux.hdr\
+        \ \\\n    --field image_type=0x07 \\\n    --field load_address=<fit_addr> --field entry_address=<fit_addr>\
+        \ \\\n    --field monotonic_version=<n>\npython3 tools/sign_image.py --manifest linux.hdr --image linux.itb\
+        \ \\\n    --key <seed> --output linux.itb.signed\n# tuong duong: tools/release/rot_image_sign.py linux.itb\
+        \ --field ...\n# ket qua: header 0x40, public key neu dinh kem, chu ky 0x40, FIT\n"
+  - p: Đây là công cụ RoT đã phát hành (`tools/make_manifest.py`, `tools/sign_image.py`), nên nhóm U-Boot không
+      tự tạo header bằng tay. Seed trong repo chỉ dùng cho development; image production do hạ tầng release của
+      RoT ký bằng khóa không nằm trong cây mã. Nên ký bằng khóa development ngay từ đầu, để khi sang production
+      chỉ đổi khóa.
+  - p: 'RoT chỉ yêu cầu đúng format manifest của nó; nội dung FIT là gì không ảnh hưởng tới phép hash. Hướng FIT_META
+      trong tài liệu kiến trúc RoT là cơ chế khác: RoT đọc metadata FIT và kiểm từng member, nhưng chưa có trong
+      bản release, đang bị policy từ chối, và bảng image_type hiện không cho KERNEL, INITRD làm member. Nếu FIT
+      vượt thời gian xử lý của một request, phương án dự phòng là nhóm STREAM_* của RoT; khi đó cần chốt lại hợp
+      đồng với nhóm RoT.'
+  - p: RoT cố ý chỉ trả mã lỗi ở mức thô để không giúp kẻ tấn công dò hệ thống; log chi tiết chỉ có ở RoT-FW bản
+      development. U-Boot vì vậy ghi nguyên ERR_CAT và INFO, phân loại theo bảng dưới, và luôn dừng, không chạy
+      image bị từ chối. Sau FAIL, boot state không đổi và RoT đã mở khóa vùng nhớ; thử lại hay không do policy sản
+      phẩm quyết định, mỗi lần thử phải nạp lại image và đi qua RoT, không chuyển sang image dự phòng.
+  - table:
+      id: dd_rot_error_classes
+      caption: Phân loại lỗi VERIFY_IMAGE theo tài liệu RoT và hành động của U-Boot
+      cols:
+      - Loại
+      - ERR_CAT
+      - Hành động của U-Boot
+      widths:
+      - 3.2
+      - 5.6
+      - 7.7
+      rows:
+      - - Firmware có vấn đề
+        - MANIFEST, SIGNATURE, ROLLBACK
+        - Dừng boot, ghi ERR_CAT và INFO. Cần build và ký lại đúng khóa, đúng `monotonic_version`; không fallback
+          sang bản cũ
+      - - Cách gọi có vấn đề
+        - RANGE, STATE, DENIED, REQUEST, UNSUPPORTED, LIFECYCLE
+        - Dừng boot; gọi GET_BOOT_STATE và GET_VERSION để ghi boot state, profile, next_step, lifecycle vào log;
+          đối chiếu boot profile và bố cục bộ nhớ
+      - - Phía RoT có vấn đề
+        - WORK_BOUND, INTERNAL, CORE_START
+        - Dừng boot, ghi log; báo nhóm RoT hoặc integration. CORE_START không thể xảy ra với START=0
+- heading: Mục DD theo hàm và symbol
+  role: design
+  body:
+  - p: 'Mỗi mục dưới đây được trình bày theo mẫu: vị trí mã, khai báo hoặc symbol, phát biểu hành vi, thuật toán
+      rút gọn, liên kết SD/SR và trạng thái. Với các nhánh chưa có trong baseline, cột source ghi TBD thay vì gán
+      nhầm vào hàm chung của U-Boot.'
+  - table:
+      id: dd_symbol_locations
+      caption: Vị trí mã và khai báo của các mục Detail Design
+      cols:
+      - DD
+      - Vị trí mã và symbol
+      - Khai báo hoặc dữ liệu
+      widths:
+      - 3.0
+      - 7.8
+      - 5.7
+      rows:
+      - - UBOOT-SDD-BOOT-001
+        - 'TBD: arch/riscv startup và OpenSBI handoff'
+        - a0=hart ID; a1=FDT pointer
+      - - UBOOT-SDD-BOOT-002
+        - board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env; include/configs/viettel_sovra_rocket.h; common/autoboot.c
+        - bootcmd, distro_bootcmd, bootmenu_0, BOOT_TARGET_DEVICES(), autoboot_command()
+      - - UBOOT-SDD-BOOT-003
+        - 'board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env: check_dtb, check_kernel, get_rootfs_size,
+          boot_qspi'
+        - qspi_dtb_addr, qspi_kernel_addr, qspi_rootfs_addr
+      - - UBOOT-SDD-BOOT-004
+        - 'TBD: drivers/mmc/ và board DTS'
+        - eMMC controller/partition
+      - - UBOOT-SDD-BOOT-005
+        - 'TBD: net/ và drivers/net/ debug profile'
+        - MAC/PHY, network load parameters
+      - - UBOOT-SDD-BOOT-006
+        - 'board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env: setexpr và cp.b trong boot_qspi'
+        - start, size, end của từng artifact
+      - - UBOOT-SDD-BOOT-007
+        - 'board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env: boot_qspi; cmd/booti.c'
+        - kernel_addr_r=0x81000000, fdt_addr_r=0x82000000, ramdisk_addr_r=0x84000000
+      - - UBOOT-SDD-BOOT-008
+        - cmd/bootm.c; boot/image-fit.c; tools/sovra-sign-fit.py
+        - FIT configuration, hash/signature, keyed control-DTB
+      - - UBOOT-SDD-ENV-002
+        - 'env/sf.c: env_sf_load(), env_sf_save(); configs/viettel_sovra_rocket_deconfig'
+        - CONFIG_ENV_IS_IN_SPI_FLASH, CONFIG_ENV_OFFSET=0x00700000, CONFIG_ENV_OFFSET_REDUND=0x00780000, bus 1/CS
+          0
+      - - UBOOT-SDD-DRV-001
+        - 'drivers/serial/serial_sifive.c: sifive_serial_setbrg/probe/putc/getc; board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.c:
+          checkboard'
+        - serial_sifive_ops, stdout-path=&uart0
+      - - UBOOT-SDD-DRV-002
+        - 'drivers/spi/zynqmp_gqspi.c: zynqmp_qspi_probe/exec_op; drivers/spi/spi-sifive.c: sifive_spi_probe/exec_op;
+          board DTS'
+        - qspi, external_spi, spi-nor
+      - - UBOOT-SDD-DRV-005
+        - 'TBD: drivers/i2c/; drivers/misc/eeprom/; board DTS'
+        - I2C slave/offset, EEPROM MAC field
+      - - UBOOT-SDD-SEC-003..010
+        - 'TBD: CSU mailbox driver/interface'
+        - VERIFY_IMAGE request, response, verdict, timeout
+  - table:
+      id: dd_symbol_behaviors
+      caption: Hành vi và liên kết hiện thực của các mục Detail Design
+      cols:
+      - DD
+      - Hành vi và thuật toán
+      - Chi tiết hóa và hiện thực
+      widths:
+      - 3.0
+      - 8.4
+      - 5.1
+      rows:
+      - - UBOOT-SDD-BOOT-001
+        - Ranh giới nhận quyền điều khiển từ OpenSBI phải được xác nhận trong startup path; không gán `board_init()`
+          cho việc đọc a0/a1 khi source hiện tại không chứa logic đó.
+        - UBOOT-SWS-001, UBOOT-SWS-009 / UBOOT-SR-BOOT-001; source mapping TBD
+      - - UBOOT-SDD-BOOT-002
+        - Source hiện đặt `boot_targets` chỉ gồm qspi; menu có QSPI, eMMC unavailable và console. `board_init()`
+          chỉ trả 0, không tự rewrite Environment.
+        - UBOOT-SWS-003, UBOOT-SWS-015 / UBOOT-SR-BOOT-005, UBOOT-SR-ENV-005
+      - - UBOOT-SDD-BOOT-003
+        - Kiểm tra FDT, RISC-V Image magic và initramfs metadata; đạt thì copy ba artifact và chuyển bước tiếp.
+        - UBOOT-SWS-003, UBOOT-SWS-006 / UBOOT-SR-BOOT-003
+      - - UBOOT-SDD-BOOT-004
+        - Khởi tạo eMMC, chọn partition và đọc artifact; lỗi init/read dừng nhánh.
+        - UBOOT-SWS-005, UBOOT-SWS-006 / UBOOT-SR-BOOT-004
+      - - UBOOT-SDD-BOOT-005
+        - Chỉ nạp firmware trong debug mode; không gọi như boot source sản phẩm.
+        - UBOOT-SWS-005, UBOOT-SWS-015 / UBOOT-SR-BOOT-005
+      - - UBOOT-SDD-BOOT-006
+        - Baseline lấy kích thước rồi copy; hàm kiểm overflow/range/overlap chưa tồn tại, trạng thái TBD.
+        - UBOOT-SWS-006, UBOOT-SWS-010 / UBOOT-SR-BOOT-006
+      - - UBOOT-SDD-BOOT-007
+        - Source copy DTB, Kernel và initramfs vào DDR rồi gọi `booti`; script không tự sửa `/chosen/bootargs`,
+          mà dùng DTB runtime đã đọc từ QSPI. Nếu `booti` trả về thì gán `boot_errmsg=booti_returned` và chạy `boot_fail`.
+        - UBOOT-SWS-009, UBOOT-SWS-014 / UBOOT-SR-BOOT-007
+      - - UBOOT-SDD-BOOT-008
+        - U-Boot config bật FIT/RSA/SHA-256 và host helper tạo signed FIT/keyed control-DTB; boot policy mặc định
+          trong `.env` vẫn gọi raw `booti`, nên FIT runtime boot qua `bootm` chưa phải đường mặc định.
+        - UBOOT-SWS-006, UBOOT-SWS-007 / UBOOT-SR-BOOT-008
+      - - UBOOT-SDD-ENV-002
+        - Đọc hai bản Environment, chọn bản hợp lệ, erase/write bản mới, readback so sánh trước khi retire bản cũ;
+          geometry erase được kiểm tra trước khi ghi.
+        - UBOOT-SWS-004 / UBOOT-SR-ENV-003
+      - - UBOOT-SDD-DRV-001
+        - Console SiFive UART in/nhận ký tự; setbrg có nhánh lỗi clock trả 0 nên chưa chứng minh báo lỗi init.
+        - UBOOT-SWS-005, UBOOT-SWS-013 / UBOOT-SR-HW-001
+      - - UBOOT-SDD-DRV-002
+        - 'Hai controller riêng: PS QSPI artifact và external SPI NOR Environment; lỗi media cần test truyền lên
+          loader.'
+        - UBOOT-SWS-005, UBOOT-SWS-011 / UBOOT-SR-HW-002
+      - - UBOOT-SDD-DRV-005
+        - Khởi tạo I2C, đọc EEPROM và kiểm tra MAC; chưa có contract bus/slave/offset trong baseline.
+        - UBOOT-SWS-005 / UBOOT-SR-HW-004
+      - - UBOOT-SDD-SEC-003..010
+        - Chuẩn bị image/metadata, gửi request, kiểm tra response và chỉ cấp quyền handoff khi PASS; mọi FAIL/timeout
+          fail-closed.
+        - UBOOT-SWS-007, UBOOT-SWS-008, UBOOT-SWS-016 / UBOOT-SR-HW-005, UBOOT-SR-SEC-001..007
+- heading: Danh mục và chi tiết từng DD
+  role: design
+  body:
+  - p: Mỗi mục dưới đây ghi vị trí mã, khai báo, tham số, phát biểu hành vi, thuật toán, liên kết lên Software Spec
+      và System Requirement, trạng thái thiết kế và ghi chú. Mục chưa có implementation giữ TBD ở cột vị trí mã.
+  - table:
+      id: dd_id_catalog
+      caption: Danh mục thiết kế chi tiết
+      cols:
+      - DD
+      - Tên thiết kế
+      - Vị trí mã / cấu hình
+      - Chi tiết hóa
+      widths:
+      - 2.8
+      - 5.0
+      - 5.0
+      - 3.7
+      rows:
+      - - UBOOT-SDD-BOOT-001
+        - Startup lưu và kiểm tra a0 và a1 từ OpenSBI, thiết lập trạng thái chạy S-mode rồi khởi tạo console, Environment
+          và driver tối thiểu
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-001, UBOOT-SWS-009
+      - - UBOOT-SDD-BOOT-002
+        - Baseline khai báo QSPI là boot target mặc định và menu gồm QSPI, eMMC chưa khả dụng, console
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-003, UBOOT-SWS-015
+      - - UBOOT-SDD-BOOT-003
+        - Nhánh raw QSPI kiểm tra FDT tại 0xc0500000, Image magic tại 0xc0600038 và metadata initramfs từ FDT, sau
+          đó copy về các địa chỉ DDR cấu hình trước khi gọi booti
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-003, UBOOT-SWS-005, UBOOT-SWS-006, UBOOT-SWS-011
+      - - UBOOT-SDD-BOOT-004
+        - Nhánh eMMC phải khởi tạo controller, chọn đúng partition và đọc các thành phần cần thiết theo profile
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-003, UBOOT-SWS-005, UBOOT-SWS-006
+      - - UBOOT-SDD-BOOT-005
+        - Chế độ debug network load phải khởi tạo MAC và PHY, nhận cấu hình mạng và nạp firmware đúng artifact
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-003, UBOOT-SWS-005, UBOOT-SWS-006
+      - - UBOOT-SDD-BOOT-006
+        - Baseline `boot_qspi` tính kích thước và thực hiện `cp.b` tới `kernel_addr_r`, `fdt_addr_r` và `ramdisk_addr_r`
+          nhưng chưa có routine kiểm overflow, giới hạn DDR hoặc overlap. Các kiểm tra range và overlap là mục tiêu
+          TBD, không được ghi như hành vi đã có
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-006, UBOOT-SWS-010
+      - - UBOOT-SDD-BOOT-007
+        - Chuẩn bị FDT và Linux handoff
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-009, UBOOT-SWS-014
+      - - UBOOT-SDD-BOOT-008
+        - Baseline raw-QSPI kiểm tra Image magic `0x05435352` tại `qspi_kernel_addr cộng 0x38` (`0xc0600038`), đọc
+          metadata rồi gọi `booti`
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-006, UBOOT-SWS-007
+      - - UBOOT-SDD-ENV-001
+        - Environment định nghĩa các biến địa chỉ runtime, địa chỉ QSPI và command của profile
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-004, UBOOT-SWS-015
+      - - UBOOT-SDD-ENV-002
+        - Environment được đọc và ghi theo cơ chế redundant trên SPI NOR với bus, CS và offset đã cấu hình
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-004
+      - - UBOOT-SDD-ENV-003
+        - Mỗi bản Environment được kiểm tra CRC và trạng thái generation và validity
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-004
+      - - UBOOT-SDD-ENV-004
+        - Lệnh cập nhật Environment phải áp whitelist, quyền chế độ và validation trước save
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-004, UBOOT-SWS-015
+      - - UBOOT-SDD-ENV-005
+        - Thiết kế hàm update_firmware(source, destination, expected_hash) kiểm quyền và layout, ghi vào vùng inactive,
+          đọc lại hash, rồi mới đổi trạng thái chọn bản mới
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-004, UBOOT-SWS-005
+      - - UBOOT-SDD-DRV-001
+        - Cấu hình console UART và đường driver SiFive
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-005, UBOOT-SWS-013
+      - - UBOOT-SDD-DRV-002
+        - QSPI và SPI driver khởi tạo controller và thực hiện read với kiểm tra bus, chip-select, offset, length
+          và mã lỗi
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-005, UBOOT-SWS-011
+      - - UBOOT-SDD-DRV-003
+        - eMMC driver phải cung cấp init, block read và truy cập partition theo profile
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-005
+      - - UBOOT-SDD-DRV-004
+        - Network debug loader phải khởi tạo MAC và PHY và trả trạng thái link và network stack để nạp firmware
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-005
+      - - UBOOT-SDD-DRV-005
+        - I2C driver phải khởi tạo bus, truy cập đúng địa chỉ slave và offset EEPROM và trả về MAC address hợp lệ
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-002, UBOOT-SWS-005
+      - - UBOOT-SDD-MEM-001
+        - Baseline đặt Kernel tại 0x81000000, FDT tại 0x82000000 và initramfs tại 0x84000000
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-010
+      - - UBOOT-SDD-MEM-002
+        - PS QSPI chứa boot chain và artifact theo layout sản phẩm
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-011
+      - - UBOOT-SDD-MEM-003
+        - Mục tiêu thiết kế là kiểm alignment, size khác 0, overflow, vùng cho phép và overlap trước read và copy
+          và verify và handoff
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-006, UBOOT-SWS-010
+      - - UBOOT-SDD-IMG-001
+        - FIT parser phải kiểm tra FDT header, bounds, node và property bắt buộc và hash và signature theo policy
+          trước khi trả cấu hình cho bootm
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-006, UBOOT-SWS-007
+      - - UBOOT-SDD-IMG-002
+        - FIT selector mục tiêu chỉ chọn configuration được profile cho phép, ánh xạ đúng kernel và FDT và initramfs
+          và từ chối tham chiếu thiếu hoặc ngoài bounds trước bootm
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-006, UBOOT-SWS-007
+      - - UBOOT-SDD-SEC-001
+        - 'Thiết kế tiền kiểm buffer RoT: header 0x40 byte, optional public key và signature tại ADDR1'
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-007
+      - - UBOOT-SDD-SEC-002
+        - 'Thiết kế accessor mailbox RoT: CMD 0x00, PARAM 0x04, ADDR1 0x08 và 0x0C, ADDR2 0x10 và 0x14, CTRL 0x18,
+          STATUS 0x1C, RDATA 0x24'
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-008
+      - - UBOOT-SDD-SEC-003
+        - 'Thiết kế submit đồng bộ: đợi mailbox rảnh'
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-008, UBOOT-SWS-016
+      - - UBOOT-SDD-SEC-004
+        - 'Thiết kế request VERIFY_IMAGE cho FIT Linux: một RoT manifest image_type KERNEL phủ toàn bộ file FIT
+          gồm Kernel, DTB và initramfs'
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-008, UBOOT-SWS-016
+      - - UBOOT-SDD-SEC-005
+        - 'Thiết kế parser response: chờ RSP_READY'
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-008, UBOOT-SWS-007
+      - - UBOOT-SDD-SEC-006
+        - Thiết kế completion bằng polling STATUS.RSP_READY
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-008
+      - - UBOOT-SDD-SEC-007
+        - 'Thiết kế timeout và abort: timeout trước CMD không gửi'
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-008, UBOOT-SWS-012
+      - - UBOOT-SDD-SEC-008
+        - Thiết kế clean cache cả header cộng signature và payload tại signed load_address trước barrier và CMD
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-008, UBOOT-SWS-010
+      - - UBOOT-SDD-SEC-009
+        - Security Gate chỉ cấp handoff khi report bắt buộc và verify đều PASS, response thuộc cùng chu kỳ mailbox,
+          buffer không đổi và đúng artifact được boot
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-007
+      - - UBOOT-SDD-SEC-010
+        - 'Lỗi RoT, timeout, response sai hoặc buffer thay đổi đều fail-closed: không chạy image bị từ chối, không
+          fallback sang image dự phòng hay raw booti'
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-007, UBOOT-SWS-012, UBOOT-SWS-014
+      - - UBOOT-SDD-SEC-011
+        - REPORT_STAGE_COMPLETE 0x0105 là giao dịch mailbox đầu tiên của U-Boot sau handoff
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-008, UBOOT-SWS-016
+      - - UBOOT-SDD-ERR-001
+        - Lỗi probe và read của source được chuẩn hóa kèm source, operation và code
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-012, UBOOT-SWS-003
+      - - UBOOT-SDD-ERR-002
+        - Lỗi magic, parse, size, range, overlap, hash hoặc signature được phát hiện trước handoff và ánh xạ thành
+          nhóm lỗi không hợp lệ tương ứng
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-012, UBOOT-SWS-006
+      - - UBOOT-SDD-ERR-003
+        - Baseline dùng biến boot_errmsg chứa token lỗi và boot_fail in token ra console rồi trả false
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-012, UBOOT-SWS-013
+      - - UBOOT-SDD-ERR-004
+        - Bảng quyết định lỗi quy định rõ stop, retry hữu hạn hoặc fallback theo từng lớp lỗi
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-012, UBOOT-SWS-015
+      - - UBOOT-SDD-ERR-005
+        - 'Thiết kế recovery_dispatch(cause_by_source, policy): lưu nguyên nhân theo source, thử đúng thứ tự allowlist'
+        - Xem bảng source-map và symbol theo nhóm
+        - UBOOT-SWS-012
+- heading: Thiết kế chi tiết quá trình khởi động
+  level: 2
+  role: design
+  items:
+  - id: UBOOT-SDD-BOOT-001
+    title: Startup lưu và kiểm tra a0 và a1 từ OpenSBI, thiết lập trạng thái chạy S-mode rồi khởi tạo console, Environment
+      và driver tối thiểu
+    refines:
+    - UBOOT-SWS-001
+    - UBOOT-SWS-009
+    description: Startup lưu và kiểm tra a0/a1 từ OpenSBI, thiết lập trạng thái chạy S-mode rồi khởi tạo console,
+      Environment và driver tối thiểu; a1 không hợp lệ phải dừng trước khi dereference FDT. Giá trị triển khai cụ
+      thể và tiêu chí biên phải được đối chiếu với spec đầu vào, cấu hình U-Boot và revision phần cứng trước khi
+      phê duyệt.
+    source_location: 'TBD: arch/riscv startup/OpenSBI handoff'
+    declaration: a0=hart ID; a1=FDT pointer
+    parameters: hart ID, FDT pointer
+    return_value: 'TBD: chưa có symbol hoặc hợp đồng trả về được chốt; không sinh assertion/PASS từ trường này.'
+    call_context: Trước board init
+    algorithm: Validate handoff values before FDT dereference.
+    figure: null
+    design_status: PARTIAL_TBD
+    note: Thiết kế mới hoàn thiện một phần hoặc còn thiếu symbol/giá trị biên; chỉ giữ trace, chưa sinh test tự
+      động.
+    implements:
+    - UBOOT-SR-BOOT-001
+    - UBOOT-SR-BOOT-002
+  - id: UBOOT-SDD-BOOT-002
+    title: Baseline khai báo QSPI là boot target mặc định và menu gồm QSPI, eMMC chưa khả dụng, console
+    refines:
+    - UBOOT-SWS-003
+    - UBOOT-SWS-015
+    description: Baseline khai báo QSPI là boot target mặc định và menu gồm QSPI, eMMC chưa khả dụng, console; Environment
+      vẫn cho phép đổi bootcmd/boot_targets tại prompt, chưa có hàm kiểm whitelist runtime. Kiểm quyền sửa policy
+      và fallback là mục tiêu còn TBD. Giá trị triển khai cụ thể và tiêu chí biên phải được đối chiếu với spec đầu
+      vào, cấu hình U-Boot và revision phần cứng trước khi phê duyệt.
+    source_location: board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env; include/configs/viettel_sovra_rocket.h;
+      common/autoboot.c
+    declaration: bootcmd, boot_targets, BOOT_TARGET_DEVICES(), autoboot_command()
+    parameters: Environment, boot menu and countdown
+    return_value: Các mục menu là chuỗi Environment; chọn eMMC in unavailable rồi trả false. Chưa có mã trả về riêng
+      cho whitelist runtime.
+    call_context: Before selected boot command
+    algorithm: Default boot_targets chỉ có qspi và menu hiển thị ba lựa chọn; chưa có kiểm whitelist cho bootcmd/boot_targets
+      bị sửa tại prompt.
+    figure: null
+    design_status: BASELINE_MAPPED
+    note: Có vị trí mã/cấu hình trong baseline; được phép soạn test nhưng verdict vẫn cần evidence thực thi.
+    implements:
+    - UBOOT-SR-ENV-001
+    - UBOOT-SR-ENV-005
+  - id: UBOOT-SDD-BOOT-003
+    title: Nhánh raw QSPI kiểm tra FDT tại 0xc0500000, Image magic tại 0xc0600038 và metadata initramfs từ FDT,
+      sau đó copy về các địa chỉ DDR cấu hình trước khi gọi booti
+    refines:
+    - UBOOT-SWS-003
+    - UBOOT-SWS-005
+    - UBOOT-SWS-006
+    - UBOOT-SWS-011
+    description: Nhánh raw QSPI kiểm tra FDT tại 0xc0500000, Image magic tại 0xc0600038 và metadata initramfs từ
+      FDT, sau đó copy về các địa chỉ DDR cấu hình trước khi gọi booti; baseline chưa kiểm overflow, giới hạn DDR
+      hoặc overlap trước copy. Boot artifact nằm trên QSPI; offset, kích thước và vùng DDR phải đối chiếu với board
+      revision trước khi đóng thiết kế. Đường raw QSPI được mô tả riêng với các profile khác.
+    source_location: 'board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env: check_dtb, check_kernel, get_rootfs_size,
+      boot_qspi'
+    declaration: qspi_dtb_addr, qspi_kernel_addr, qspi_rootfs_addr
+    parameters: QSPI artifact addresses and metadata
+    return_value: check_dtb/check_kernel/get_rootfs_size trả true/false; boot_qspi đi tới booti khi các lệnh điều
+      kiện thành công, còn đường trả về kết thúc bằng boot_fail=false.
+    call_context: raw QSPI boot path
+    algorithm: check_dtb và check_kernel kiểm cấu trúc tối thiểu; get_rootfs_size tính hiệu initrd-end/start; cp.b
+      ba artifact mà chưa kiểm range/overlap.
+    figure: null
+    design_status: BASELINE_MAPPED
+    note: Có vị trí mã/cấu hình trong baseline; được phép soạn test nhưng verdict vẫn cần evidence thực thi.
+    implements:
+    - UBOOT-SR-BOOT-003
+    - UBOOT-SR-HW-002
+    - UBOOT-SR-ERR-002
+  - id: UBOOT-SDD-BOOT-004
+    title: Nhánh eMMC phải khởi tạo controller, chọn đúng partition và đọc các thành phần cần thiết theo profile
+    refines:
+    - UBOOT-SWS-003
+    - UBOOT-SWS-005
+    - UBOOT-SWS-006
+    description: Nhánh eMMC phải khởi tạo controller, chọn đúng partition và đọc các thành phần cần thiết theo profile;
+      lỗi controller, partition hoặc đọc block phải dừng nhánh và ghi lỗi. Đây là thiết kế mục tiêu có điều kiện;
+      profile hiện hành tắt MMC và network. Cần bổ sung controller, Device Tree, driver và bằng chứng trên board.
+    source_location: 'TBD: source/symbol chưa được xác định trong baseline.'
+    declaration: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    parameters: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    return_value: 'TBD: chưa có symbol hoặc hợp đồng trả về được chốt; không sinh assertion/PASS từ trường này.'
+    call_context: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    algorithm: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    figure: null
+    design_status: TARGET_BLOCKED
+    note: Thiết kế mục tiêu chưa có implementation hoặc hợp đồng đã duyệt; không sinh test tự động cho baseline
+      hiện hành.
+    implements:
+    - UBOOT-SR-BOOT-004
+    - UBOOT-SR-HW-003
+    - UBOOT-SR-ERR-001
+  - id: UBOOT-SDD-BOOT-005
+    title: Chế độ debug network load phải khởi tạo MAC và PHY, nhận cấu hình mạng và nạp firmware đúng artifact
+    refines:
+    - UBOOT-SWS-003
+    - UBOOT-SWS-005
+    - UBOOT-SWS-006
+    description: Chế độ debug network load phải khởi tạo MAC/PHY, nhận cấu hình mạng và nạp firmware đúng artifact;
+      nhánh này không được thay thế boot source sản phẩm và protocol, quyền debug, timeout giữ TBD_TARGET. Đây là
+      thiết kế mục tiêu có điều kiện; profile hiện hành tắt MMC và network. Cần bổ sung controller, Device Tree,
+      driver và bằng chứng trên board.
+    source_location: 'TBD: source/symbol chưa được xác định trong baseline.'
+    declaration: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    parameters: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    return_value: 'TBD: chưa có symbol hoặc hợp đồng trả về được chốt; không sinh assertion/PASS từ trường này.'
+    call_context: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    algorithm: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    figure: null
+    design_status: TARGET_BLOCKED
+    note: Thiết kế mục tiêu chưa có implementation hoặc hợp đồng đã duyệt; không sinh test tự động cho baseline
+      hiện hành.
+    implements:
+    - UBOOT-SR-BOOT-005
+    - UBOOT-SR-ERR-001
+  - id: UBOOT-SDD-BOOT-006
+    title: Baseline `boot_qspi` tính kích thước và thực hiện `cp.b` tới `kernel_addr_r`, `fdt_addr_r` và `ramdisk_addr_r`
+      nhưng chưa có routine kiểm overflow, giới hạn DDR hoặc overlap. Các kiểm tra range và overlap là mục tiêu
+      TBD, không được ghi như hành vi đã có
+    refines:
+    - UBOOT-SWS-006
+    - UBOOT-SWS-010
+    description: Baseline `boot_qspi` tính kích thước và thực hiện `cp.b` tới `kernel_addr_r`, `fdt_addr_r` và `ramdisk_addr_r`
+      nhưng chưa có routine kiểm overflow, giới hạn DDR hoặc overlap. Các kiểm tra range/overlap là mục tiêu TBD,
+      không được ghi như hành vi đã có. Giá trị triển khai cụ thể và tiêu chí biên phải được đối chiếu với spec
+      đầu vào, cấu hình U-Boot và revision phần cứng trước khi phê duyệt.
+    source_location: 'board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env: boot_qspi'
+    declaration: start, size and end for each artifact
+    parameters: source/destination ranges
+    return_value: Chưa có hàm kiểm range/overlap để trả verdict; cp.b có thể được gọi với kích thước chưa kiểm.
+      Giữ NOT RUN cho test mục tiêu.
+    call_context: Before cp.b
+    algorithm: Calculate [start,end); reject overflow, out-of-range and overlap before copy.
+    figure: null
+    design_status: PARTIAL_TBD
+    note: Thiết kế mới hoàn thiện một phần hoặc còn thiếu symbol/giá trị biên; chỉ giữ trace, chưa sinh test tự
+      động.
+    implements:
+    - UBOOT-SR-BOOT-006
+  - id: UBOOT-SDD-BOOT-007
+    title: Chuẩn bị FDT và Linux handoff
+    refines:
+    - UBOOT-SWS-009
+    - UBOOT-SWS-014
+    description: Raw-QSPI handoff dùng Kernel tại `kernel_addr_r=0x81000000`, FDT đầu vào tại `fdt_addr_r=0x82000000`
+      và initramfs tại `ramdisk_addr_r=0x84000000`; `a0` phải là hart ID và `a1` phải trỏ FDT cuối cùng theo quy
+      ước RISC-V, có thể khác 0x82000000 nếu `booti` relocate FDT. Baseline `boot_qspi` không tự sửa `/chosen`;
+      nó gọi `booti` với ba địa chỉ sau khi copy và chạy `boot_fail` nếu chuẩn bị hoặc handoff lỗi. Giá trị a0/a1
+      cuối chỉ được kết luận từ code handoff hoặc log trên target. Giá trị triển khai cụ thể và tiêu chí biên phải
+      được đối chiếu với spec đầu vào, cấu hình U-Boot và revision phần cứng trước khi phê duyệt.
+    source_location: 'board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env: boot_qspi; cmd/booti.c'
+    declaration: a0=hart ID; a1=final FDT pointer (relocation possible); kernel_addr_r=0x81000000; fdt_addr_r=0x82000000;
+      ramdisk_addr_r=0x84000000
+    parameters: Raw-QSPI Linux handoff inputs
+    return_value: booti thành công không trả về; nếu trả về, script gán booti_returned rồi boot_fail=false. a0 và
+      con trỏ FDT cuối cần bằng chứng từ handoff thực.
+    call_context: After artifact copy and before booti
+    algorithm: Copy artifacts to configured DDR addresses; boot_qspi does not edit /chosen; booti prepares final
+      FDT and handoff; boot_fail handles return.
+    figure: null
+    design_status: PARTIAL_TBD
+    note: Thiết kế mới hoàn thiện một phần hoặc còn thiếu symbol/giá trị biên; chỉ giữ trace, chưa sinh test tự
+      động.
+    implements:
+    - UBOOT-SR-BOOT-007
+    - UBOOT-SR-ERR-004
+  - id: UBOOT-SDD-BOOT-008
+    title: Baseline raw-QSPI kiểm tra Image magic `0x05435352` tại `qspi_kernel_addr cộng 0x38` (`0xc0600038`),
+      đọc metadata rồi gọi `booti`
+    refines:
+    - UBOOT-SWS-006
+    - UBOOT-SWS-007
+    description: Baseline raw-QSPI kiểm tra Image magic `0x05435352` tại `qspi_kernel_addr + 0x38` (`0xc0600038`),
+      đọc metadata rồi gọi `booti`; FIT `bootm`/verified boot là profile mục tiêu riêng, dùng `CONFIG_FIT_SIGNATURE`,
+      hash/chữ ký và keyed control-DTB, chưa phải đường mặc định của baseline. Baseline bật FIT/FIT_SIGNATURE trong
+      cấu hình nhưng đường QSPI mặc định gọi booti cho Linux Image raw; chưa thể tuyên bố verified boot của đường
+      này.
+    source_location: 'board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env: check_kernel, boot_qspi; cmd/booti.c'
+    declaration: qspi_kernel_addr=0xc0600000; kernel magic at 0xc0600038 is 0x05435352
+    parameters: Raw Image validation and booti selection
+    return_value: check_kernel trả true khi magic khớp, false và token no_riscv_image_at_ khi sai; không kiểm image_size/range
+      trong check_kernel. FIT bootm không thuộc nhánh mặc định.
+    call_context: Before raw-QSPI copy and handoff
+    algorithm: check_kernel chỉ so Image magic; boot_qspi đọc image_size tại offset +0x10 nhưng chưa kiểm size/range;
+      FIT bootm là profile mục tiêu riêng.
+    figure: null
+    design_status: PARTIAL_TBD
+    note: Thiết kế mới hoàn thiện một phần hoặc còn thiếu symbol/giá trị biên; chỉ giữ trace, chưa sinh test tự
+      động.
+    implements:
+    - UBOOT-SR-BOOT-008
+- heading: Thiết kế chi tiết Environment
+  level: 2
+  role: design
+  items:
+  - id: UBOOT-SDD-ENV-001
+    title: Environment định nghĩa các biến địa chỉ runtime, địa chỉ QSPI và command của profile
+    refines:
+    - UBOOT-SWS-004
+    - UBOOT-SWS-015
+    description: Environment định nghĩa các biến địa chỉ runtime, địa chỉ QSPI và command của profile; biến điều
+      khiển source/fallback phải có kiểu, miền giá trị và quyền cập nhật rõ ràng. Baseline dùng Environment trên
+      SPI NOR. Quy tắc slot, CRC, readback và recovery phải được kiểm chứng khi ghi trên thiết bị thử nghiệm được
+      phép.
+    source_location: 'TBD: source/symbol chưa được xác định trong baseline.'
+    declaration: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    parameters: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    return_value: 'TBD: chưa có symbol hoặc hợp đồng trả về được chốt; không sinh assertion/PASS từ trường này.'
+    call_context: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    algorithm: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    figure: null
+    design_status: PARTIAL_TBD
+    note: Thiết kế mới hoàn thiện một phần hoặc còn thiếu symbol/giá trị biên; chỉ giữ trace, chưa sinh test tự
+      động.
+    implements:
+    - UBOOT-SR-ENV-001
+    - UBOOT-SR-ENV-002
+  - id: UBOOT-SDD-ENV-002
+    title: Environment được đọc và ghi theo cơ chế redundant trên SPI NOR với bus, CS và offset đã cấu hình
+    refines:
+    - UBOOT-SWS-004
+    description: 'Environment được đọc/ghi theo cơ chế redundant trên SPI NOR với bus, CS và offset đã cấu hình;
+      sau save phải readback được bản hợp lệ và sau reset phải chọn đúng bản. BASELINE_CONFIG: dùng external SPI
+      NOR bus 1/CS 0, primary offset 0x00700000, redundant offset 0x00780000, ENV_SIZE 0x20000 và sector 0x10000
+      theo cấu hình hiện hành. Cặp 0x03fc0000/0x03fe0000 không áp dụng cho backend Environment này. Chưa coi persistence
+      là PASS nếu chưa có reset/readback evidence trên đúng board.'
+    source_location: 'env/sf.c: env_sf_load(), env_sf_save(); configs/viettel_sovra_rocket_deconfig'
+    declaration: CONFIG_ENV_IS_IN_SPI_FLASH, offsets, bus 1/CS 0
+    parameters: Environment copy, size and flash geometry
+    return_value: env_sf_load()/env_sf_save() trả 0 khi thành công hoặc mã lỗi âm; chỉ xác nhận persistence bằng
+      reset và đọc lại trên board.
+    call_context: Environment load/save
+    algorithm: Select valid copy, erase/write new copy, then read back before retiring old copy.
+    figure: null
+    design_status: BASELINE_MAPPED
+    note: Có vị trí mã/cấu hình trong baseline; được phép soạn test nhưng verdict vẫn cần evidence thực thi.
+    implements:
+    - UBOOT-SR-ENV-003
+  - id: UBOOT-SDD-ENV-003
+    title: Mỗi bản Environment được kiểm tra CRC và trạng thái generation và validity
+    refines:
+    - UBOOT-SWS-004
+    description: Mỗi bản Environment được kiểm tra CRC và trạng thái generation/validity; thuật toán chọn bản chỉ
+      dùng dữ liệu hợp lệ và quay về default đã duyệt khi cả hai bản đều hỏng. Baseline dùng Environment trên SPI
+      NOR. Quy tắc slot, CRC, readback và recovery phải được kiểm chứng khi ghi trên thiết bị thử nghiệm được phép.
+    source_location: 'TBD: source/symbol chưa được xác định trong baseline.'
+    declaration: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    parameters: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    return_value: 'TBD: chưa có symbol hoặc hợp đồng trả về được chốt; không sinh assertion/PASS từ trường này.'
+    call_context: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    algorithm: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    figure: null
+    design_status: PARTIAL_TBD
+    note: Thiết kế mới hoàn thiện một phần hoặc còn thiếu symbol/giá trị biên; chỉ giữ trace, chưa sinh test tự
+      động.
+    implements:
+    - UBOOT-SR-ENV-004
+  - id: UBOOT-SDD-ENV-004
+    title: Lệnh cập nhật Environment phải áp whitelist, quyền chế độ và validation trước save
+    refines:
+    - UBOOT-SWS-004
+    - UBOOT-SWS-015
+    description: Lệnh cập nhật Environment phải áp whitelist, quyền chế độ và validation trước save; biến có khả
+      năng mở rộng boot/security policy phải bị khóa ngoài chế độ phát triển được cấp quyền. Baseline dùng Environment
+      trên SPI NOR. Quy tắc slot, CRC, readback và recovery phải được kiểm chứng khi ghi trên thiết bị thử nghiệm
+      được phép.
+    source_location: 'TBD: source/symbol chưa được xác định trong baseline.'
+    declaration: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    parameters: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    return_value: 'TBD: chưa có symbol hoặc hợp đồng trả về được chốt; không sinh assertion/PASS từ trường này.'
+    call_context: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    algorithm: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    figure: null
+    design_status: PARTIAL_TBD
+    note: Thiết kế mới hoàn thiện một phần hoặc còn thiếu symbol/giá trị biên; chỉ giữ trace, chưa sinh test tự
+      động.
+    implements:
+    - UBOOT-SR-ENV-002
+    - UBOOT-SR-ENV-005
+  - id: UBOOT-SDD-ENV-005
+    title: Thiết kế hàm update_firmware(source, destination, expected_hash) kiểm quyền và layout, ghi vào vùng inactive,
+      đọc lại hash, rồi mới đổi trạng thái chọn bản mới
+    refines:
+    - UBOOT-SWS-004
+    - UBOOT-SWS-005
+    description: Thiết kế hàm update_firmware(source, destination, expected_hash) kiểm quyền và layout, ghi vào
+      vùng inactive, đọc lại hash, rồi mới đổi trạng thái chọn bản mới; lỗi erase/write/readback giữ bản cũ và ghi
+      mã lỗi. Symbol và layout thực tế TBD. Baseline dùng Environment trên SPI NOR. Quy tắc slot, CRC, readback
+      và recovery phải được kiểm chứng khi ghi trên thiết bị thử nghiệm được phép.
+    source_location: 'TBD: U-Boot RoT client chưa hiện thực trong baseline.'
+    declaration: update_firmware(source, inactive_slot, expected_hash) — target API, symbol TBD
+    parameters: Source buffer, size, signed/approved metadata, target slot and expected SHA-256; exact offsets TBD_PRODUCT
+    return_value: SUCCESS only after readback and activation; DENY/IO_ERROR leaves active slot unchanged.
+    call_context: Development profile with update permission; never from default autoboot
+    algorithm: Check permission and image type, reject arithmetic overflow and overlap with active/boot-critical
+      ranges, erase/write only inactive slot, read back every byte and hash, then atomically select new slot. On
+      failure preserve active slot and record source, offset and cause. Anti-rollback/version policy must be checked
+      before activation; exact flash layout and atomic marker are TBD_PRODUCT.
+    design_status: PARTIAL_TBD
+    note: Thiết kế mới hoàn thiện một phần hoặc còn thiếu symbol/giá trị biên; chỉ giữ trace, chưa sinh test tự
+      động.
+    implements:
+    - UBOOT-SR-ENV-006
+- heading: Thiết kế chi tiết driver
+  level: 2
+  role: design
+  items:
+  - id: UBOOT-SDD-DRV-001
+    title: Cấu hình console UART và đường driver SiFive
+    refines:
+    - UBOOT-SWS-005
+    - UBOOT-SWS-013
+    description: Baseline chọn console uart0 tại serial@10020000 bằng Device Tree với binding sifive,uart0; drivers/serial/serial_sifive.c
+      hiện thực setbrg, probe, putc/getc và board hook checkboard() in nhận diện. putc/getc đợi FIFO bằng vòng lặp;
+      một số lỗi đọc clock trong setbrg hiện trả 0, nên yêu cầu báo lỗi init chưa được chứng minh. Giá trị triển
+      khai cụ thể và tiêu chí biên phải được đối chiếu với spec đầu vào, cấu hình U-Boot và revision phần cứng trước
+      khi phê duyệt.
+    source_location: 'arch/riscv/dts/viettel-sovra-rocket.dts: chosen/stdout-path, serial@10020000; drivers/serial/serial_sifive.c:
+      sifive_serial_setbrg(), sifive_serial_probe(), sifive_serial_putc(), sifive_serial_getc(); board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.c:
+      checkboard()'
+    declaration: stdout-path=&uart0, compatible=sifive,uart0, current-speed=115200; serial_sifive_ops; checkboard()
+    parameters: UART clock, baudrate, TX/RX FIFO
+    return_value: 'checkboard() và sifive_serial_probe() trả 0; _sifive_serial_putc() trả 0 hoặc -EAGAIN, _sifive_serial_getc()
+      trả byte hoặc -EAGAIN, wrapper putc/getc đợi FIFO. sifive_serial_setbrg() có nhánh lỗi clock vẫn trả 0: chưa
+      đạt yêu cầu báo lỗi init.'
+    call_context: Before boot log/commands
+    algorithm: DTS chọn SiFive uart0; probe bật TX/RX; putc/getc đợi FIFO hết FULL/EMPTY; checkboard in nhận diện.
+      setbrg có nhánh xử lý lỗi clock trả 0, cần sửa trước khi coi lỗi init được truyền lên.
+    figure: null
+    design_status: BASELINE_MAPPED
+    note: Có vị trí mã/cấu hình trong baseline; được phép soạn test nhưng verdict vẫn cần evidence thực thi.
+    implements:
+    - UBOOT-SR-HW-001
+    - UBOOT-SR-ERR-003
+  - id: UBOOT-SDD-DRV-002
+    title: QSPI và SPI driver khởi tạo controller và thực hiện read với kiểm tra bus, chip-select, offset, length
+      và mã lỗi
+    refines:
+    - UBOOT-SWS-005
+    - UBOOT-SWS-011
+    description: QSPI/SPI driver khởi tạo controller và thực hiện read với kiểm tra bus, chip-select, offset, length
+      và mã lỗi; đường boot artifact và Environment phải dùng đúng controller tương ứng. Boot artifact nằm trên
+      QSPI; offset, kích thước và vùng DDR phải đối chiếu với board revision trước khi đóng thiết kế. Đường raw
+      QSPI được mô tả riêng với các profile khác.
+    source_location: 'arch/riscv/dts/viettel-sovra-rocket.dts: qspi/external_spi; drivers/spi/zynqmp_gqspi.c: zynqmp_qspi_probe(),
+      zynqmp_qspi_exec_op(); drivers/spi/spi-sifive.c: sifive_spi_probe(), sifive_spi_exec_op(); env/sf.c: setup_flash_device()'
+    declaration: U_BOOT_DRIVER(zynqmp_qspi), U_BOOT_DRIVER(sifive_spi), SPI-mem exec_op, bus 1/CS 0 Environment
+    parameters: controller, bus, CS, SPI-mem operation
+    return_value: probe/exec_op của hai controller trả 0 hoặc mã lỗi theo SPI API; cần test riêng từng nhánh lỗi
+      và đường truyền lỗi lên loader, không suy từ Device Tree.
+    call_context: QSPI artifact/Environment access
+    algorithm: DTS chọn hai controller khác nhau; zynqmp_qspi_exec_op xử lý PS QSPI, sifive_spi_exec_op xử lý external
+      SPI, env/sf.c chọn bus 1/CS 0. Không suy từ cấu hình rằng mọi lỗi media đã có token boot.
+    figure: null
+    design_status: BASELINE_MAPPED
+    note: Có vị trí mã/cấu hình trong baseline; được phép soạn test nhưng verdict vẫn cần evidence thực thi.
+    implements:
+    - UBOOT-SR-HW-002
+    - UBOOT-SR-ERR-001
+  - id: UBOOT-SDD-DRV-003
+    title: eMMC driver phải cung cấp init, block read và truy cập partition theo profile
+    refines:
+    - UBOOT-SWS-005
+    description: eMMC driver phải cung cấp init, block read và truy cập partition theo profile; lỗi init hoặc đọc
+      phải trả về lớp gọi và không handoff sai. Đây là thiết kế mục tiêu có điều kiện; profile hiện hành tắt MMC
+      và network. Cần bổ sung controller, Device Tree, driver và bằng chứng trên board.
+    source_location: 'TBD: source/symbol chưa được xác định trong baseline.'
+    declaration: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    parameters: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    return_value: 'TBD: chưa có symbol hoặc hợp đồng trả về được chốt; không sinh assertion/PASS từ trường này.'
+    call_context: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    algorithm: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    figure: null
+    design_status: TARGET_BLOCKED
+    note: Thiết kế mục tiêu chưa có implementation hoặc hợp đồng đã duyệt; không sinh test tự động cho baseline
+      hiện hành.
+    implements:
+    - UBOOT-SR-HW-003
+    - UBOOT-SR-ERR-001
+  - id: UBOOT-SDD-DRV-004
+    title: Network debug loader phải khởi tạo MAC và PHY và trả trạng thái link và network stack để nạp firmware
+    refines:
+    - UBOOT-SWS-005
+    description: Network debug loader phải khởi tạo MAC/PHY và trả trạng thái link/network stack để nạp firmware;
+      không được gọi loader này như boot source sản phẩm. Đây là thiết kế mục tiêu có điều kiện; profile hiện hành
+      tắt MMC và network. Cần bổ sung controller, Device Tree, driver và bằng chứng trên board.
+    source_location: 'TBD: source/symbol chưa được xác định trong baseline.'
+    declaration: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    parameters: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    return_value: 'TBD: chưa có symbol hoặc hợp đồng trả về được chốt; không sinh assertion/PASS từ trường này.'
+    call_context: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    algorithm: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    figure: null
+    design_status: TARGET_BLOCKED
+    note: Thiết kế mục tiêu chưa có implementation hoặc hợp đồng đã duyệt; không sinh test tự động cho baseline
+      hiện hành.
+    implements:
+    - UBOOT-SR-BOOT-005
+    - UBOOT-SR-ERR-001
+  - id: UBOOT-SDD-DRV-005
+    title: I2C driver phải khởi tạo bus, truy cập đúng địa chỉ slave và offset EEPROM và trả về MAC address hợp
+      lệ
+    refines:
+    - UBOOT-SWS-002
+    - UBOOT-SWS-005
+    description: I2C driver phải khởi tạo bus, truy cập đúng địa chỉ slave/offset EEPROM và trả về MAC address hợp
+      lệ; lỗi bus hoặc dữ liệu phải được báo cho lớp gọi. Giá trị triển khai cụ thể và tiêu chí biên phải được đối
+      chiếu với spec đầu vào, cấu hình U-Boot và revision phần cứng trước khi phê duyệt.
+    source_location: 'TBD: source/symbol chưa được xác định trong baseline.'
+    declaration: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    parameters: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    return_value: 'TBD: chưa có symbol hoặc hợp đồng trả về được chốt; không sinh assertion/PASS từ trường này.'
+    call_context: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    algorithm: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    figure: null
+    design_status: TARGET_BLOCKED
+    note: Thiết kế mục tiêu chưa có implementation hoặc hợp đồng đã duyệt; không sinh test tự động cho baseline
+      hiện hành.
+    implements:
+    - UBOOT-SR-HW-004
+- heading: Thiết kế chi tiết bộ nhớ và layout
+  level: 2
+  role: design
+  items:
+  - id: UBOOT-SDD-MEM-001
+    title: Baseline đặt Kernel tại 0x81000000, FDT tại 0x82000000 và initramfs tại 0x84000000
+    refines:
+    - UBOOT-SWS-010
+    description: Baseline đặt Kernel tại 0x81000000, FDT tại 0x82000000 và initramfs tại 0x84000000; các địa chỉ
+      cấu hình nằm trong vùng DDR khai báo, nhưng baseline chưa kiểm kích thước, giới hạn khả dụng hoặc overlap
+      lúc chạy. Phép kiểm runtime thuộc UBOOT-SDD-MEM-003 và còn TBD. Giá trị triển khai cụ thể và tiêu chí biên
+      phải được đối chiếu với spec đầu vào, cấu hình U-Boot và revision phần cứng trước khi phê duyệt.
+    source_location: board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env; arch/riscv/dts/viettel-sovra-rocket.dts
+    declaration: kernel_addr_r, fdt_addr_r, ramdisk_addr_r
+    parameters: DDR destination addresses
+    return_value: Ba hằng địa chỉ được khai báo; không có giá trị trả về hay verdict runtime về kích thước/overlap
+      trong baseline.
+    call_context: Before copy/handoff
+    algorithm: Ba địa chỉ cấu hình có thứ tự và nằm trong DDR khai báo; boot_qspi chưa kiểm size, vùng khả dụng
+      hoặc overlap. Phần runtime thuộc UBOOT-SDD-MEM-003.
+    figure: null
+    design_status: BASELINE_MAPPED
+    note: Có vị trí mã/cấu hình trong baseline; được phép soạn test nhưng verdict vẫn cần evidence thực thi.
+    implements:
+    - UBOOT-SR-BOOT-006
+  - id: UBOOT-SDD-MEM-002
+    title: PS QSPI chứa boot chain và artifact theo layout sản phẩm
+    refines:
+    - UBOOT-SWS-011
+    description: 'PS QSPI chứa boot chain/artifact theo layout sản phẩm; external SPI NOR chứa redundant Environment
+      theo cấu hình hiện hành. Hai layout cần được phê duyệt trước mọi thao tác ghi. BASELINE_CONFIG: PS QSPI chứa
+      boot artifact; Environment của baseline này dùng external SPI NOR bus 1/CS 0 tại 0x00700000 và 0x00780000.
+      Cặp 0x03fc0000/0x03fe0000 thuộc layout QSPI khác và không được dùng để test Environment của baseline hiện
+      hành. Mọi phép ghi vẫn cần xác nhận đúng board/chip trước khi chạy.'
+    source_location: configs/viettel_sovra_rocket_deconfig; board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env
+    declaration: PS QSPI artifact layout and SPI NOR Environment offsets
+    parameters: flash layout
+    return_value: Config và Environment xác định hai layout; không có hàm validation layout hoặc verdict runtime
+      ở DD này.
+    call_context: Before media access or write
+    algorithm: Keep artifact and Environment devices/layouts separate; require approved layout.
+    figure: null
+    design_status: BASELINE_MAPPED
+    note: Có vị trí mã/cấu hình trong baseline; được phép soạn test nhưng verdict vẫn cần evidence thực thi.
+    implements:
+    - UBOOT-SR-BOOT-003
+    - UBOOT-SR-HW-002
+    - UBOOT-SR-ENV-003
+  - id: UBOOT-SDD-MEM-003
+    title: Mục tiêu thiết kế là kiểm alignment, size khác 0, overflow, vùng cho phép và overlap trước read và copy
+      và verify và handoff
+    refines:
+    - UBOOT-SWS-006
+    - UBOOT-SWS-010
+    description: Mục tiêu thiết kế là kiểm alignment, size khác 0, overflow, vùng cho phép và overlap trước read/copy/verify/handoff;
+      baseline hiện chưa có hàm kiểm tra riêng và phải giữ trạng thái TBD/NOT RUN. Giá trị triển khai cụ thể và
+      tiêu chí biên phải được đối chiếu với spec đầu vào, cấu hình U-Boot và revision phần cứng trước khi phê duyệt.
+    source_location: 'TBD: source/symbol chưa được xác định trong baseline.'
+    declaration: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    parameters: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    return_value: 'TBD: chưa có symbol hoặc hợp đồng trả về được chốt; không sinh assertion/PASS từ trường này.'
+    call_context: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    algorithm: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    figure: null
+    design_status: PARTIAL_TBD
+    note: Thiết kế mới hoàn thiện một phần hoặc còn thiếu symbol/giá trị biên; chỉ giữ trace, chưa sinh test tự
+      động.
+    implements:
+    - UBOOT-SR-BOOT-006
+    - UBOOT-SR-SEC-006
+- heading: Thiết kế chi tiết image và FIT
+  level: 2
+  role: design
+  items:
+  - id: UBOOT-SDD-IMG-001
+    title: FIT parser phải kiểm tra FDT header, bounds, node và property bắt buộc và hash và signature theo policy
+      trước khi trả cấu hình cho bootm
+    refines:
+    - UBOOT-SWS-006
+    - UBOOT-SWS-007
+    description: FIT parser phải kiểm tra FDT header, bounds, node/property bắt buộc và hash/signature theo policy
+      trước khi trả cấu hình cho bootm. Baseline bật FIT/FIT_SIGNATURE trong cấu hình nhưng đường QSPI mặc định
+      gọi booti cho Linux Image raw; chưa thể tuyên bố verified boot của đường này.
+    source_location: 'TBD: source/symbol chưa được xác định trong baseline.'
+    declaration: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    parameters: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    return_value: 'TBD: chưa có symbol hoặc hợp đồng trả về được chốt; không sinh assertion/PASS từ trường này.'
+    call_context: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    algorithm: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    figure: null
+    design_status: TARGET_BLOCKED
+    note: Thiết kế mục tiêu chưa có implementation hoặc hợp đồng đã duyệt; không sinh test tự động cho baseline
+      hiện hành.
+    implements:
+    - UBOOT-SR-BOOT-008
+    - UBOOT-SR-SEC-005
+    - UBOOT-SR-SEC-006
+  - id: UBOOT-SDD-IMG-002
+    title: FIT selector mục tiêu chỉ chọn configuration được profile cho phép, ánh xạ đúng kernel và FDT và initramfs
+      và từ chối tham chiếu thiếu hoặc ngoài bounds trước bootm
+    refines:
+    - UBOOT-SWS-006
+    - UBOOT-SWS-007
+    description: FIT selector mục tiêu chỉ chọn configuration được profile cho phép, ánh xạ đúng kernel/FDT/initramfs
+      và từ chối tham chiếu thiếu hoặc ngoài bounds trước bootm. Baseline bật FIT/FIT_SIGNATURE trong cấu hình nhưng
+      đường QSPI mặc định gọi booti cho Linux Image raw; chưa thể tuyên bố verified boot của đường này.
+    source_location: 'TBD: source/symbol chưa được xác định trong baseline.'
+    declaration: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    parameters: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    return_value: 'TBD: chưa có symbol hoặc hợp đồng trả về được chốt; không sinh assertion/PASS từ trường này.'
+    call_context: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    algorithm: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    figure: null
+    design_status: TARGET_BLOCKED
+    note: Thiết kế mục tiêu chưa có implementation hoặc hợp đồng đã duyệt; không sinh test tự động cho baseline
+      hiện hành.
+    implements:
+    - UBOOT-SR-BOOT-008
+    - UBOOT-SR-SEC-005
+    - UBOOT-SR-SEC-007
+- heading: Thiết kế chi tiết bảo mật và giao tiếp RoT
+  level: 2
+  role: design
+  items:
+  - id: UBOOT-SDD-SEC-001
+    title: 'Thiết kế tiền kiểm buffer RoT: header 0x40 byte, optional public key và signature tại ADDR1'
+    refines:
+    - UBOOT-SWS-007
+    description: 'Thiết kế tiền kiểm buffer RoT: header 0x40 byte, optional public key và signature tại ADDR1; payload
+      tại signed load_address. U-Boot kiểm địa chỉ/căn chỉnh/cache, RoT kiểm header/chữ ký/rollback; image_crc32
+      chỉ mang thông tin. Register map và opcode Boot Service đã được mô tả; base/PMP, timeout, cache coherence
+      và giới hạn image của RoT-FW còn TBD. U-Boot chưa có RoT client trong baseline; không kết luận PASS runtime
+      từ đặc tả này.'
+    source_location: 'TBD: U-Boot RoT client chưa hiện thực trong baseline.'
+    declaration: rot_prepare_image(header_addr, payload_range) — API mục tiêu, symbol TBD
+    parameters: Header 0x40 byte + optional public key + signature tại ADDR1; payload tại load_address trong header;
+      địa chỉ ADDR1 căn 8 byte
+    return_value: 0 khi tiền điều kiện địa chỉ/buffer hợp lệ; lỗi tham số thì không gửi CMD. Verdict mật mã chỉ
+      từ RoT.
+    call_context: Sau khi loader nạp dữ liệu, trước VERIFY_IMAGE
+    algorithm: 'U-Boot kiểm vùng DDR, căn chỉnh, độ dài buffer và overlap để tránh truy cập sai; không tự kết luận
+      chữ ký, anti-rollback hoặc CRC payload. RoT kiểm 0x40 byte header: magic, version, header_size, header_crc32
+      của byte 0x00..0x2F, image_size, platform_id, image_type, key mode, signature và rollback. image_crc32 ở 0x0C
+      chỉ mang thông tin, RoT không kiểm. Độ dài vùng ADDR1 = 0x40 + optional public_key_size + signature length;
+      Ed25519 là 0x80 hoặc 0xA0 byte. Không đồng nhất manifest RoT với header FIT của U-Boot.'
+    design_status: TARGET_BLOCKED
+    note: Thiết kế mục tiêu chưa có implementation hoặc hợp đồng đã duyệt; không sinh test tự động cho baseline
+      hiện hành.
+    implements:
+    - UBOOT-SR-SEC-006
+  - id: UBOOT-SDD-SEC-002
+    title: 'Thiết kế accessor mailbox RoT: CMD 0x00, PARAM 0x04, ADDR1 0x08 và 0x0C, ADDR2 0x10 và 0x14, CTRL 0x18,
+      STATUS 0x1C, RDATA 0x24'
+    refines:
+    - UBOOT-SWS-008
+    description: 'Thiết kế accessor mailbox RoT: CMD 0x00, PARAM 0x04, ADDR1 0x08/0x0C, ADDR2 0x10/0x14, CTRL 0x18,
+      STATUS 0x1C, RDATA 0x24; truy cập 32-bit đơn; base/PMP TBD_HW. Register map và opcode Boot Service đã được
+      mô tả; base/PMP, timeout, cache coherence và giới hạn image của RoT-FW còn TBD. U-Boot chưa có RoT client
+      trong baseline; không kết luận PASS runtime từ đặc tả này.'
+    source_location: 'TBD: U-Boot RoT client chưa hiện thực trong baseline.'
+    declaration: rot_mbox_read32()/rot_mbox_write32() — API mục tiêu, symbol TBD
+    parameters: CMD 0x00; PARAM 0x04; ADDR1_LO/HI 0x08/0x0C; ADDR2_LO/HI 0x10/0x14; CTRL 0x18; STATUS 0x1C; RDATA
+      0x24; base TBD_HW
+    return_value: Giá trị thanh ghi hoặc lỗi truy cập MMIO; lỗi không được biến thành PASS.
+    call_context: Mọi giao dịch Boot Service của U-Boot S-mode
+    algorithm: Chỉ MMIO 32-bit đơn; CMD[19:16]=protocol version 1, IRQ_EN=0; STATUS có BUSY bit0, RSP_READY bit1,
+      ERROR bit2, ABORT_PEND bit3, WR_REJECT bit4, ERR_CAT[11:8], RSP_LEN[31:16] tính theo byte. CTRL.ABORT bit0
+      và RSP_ACK bit1 là W1S. OpenSBI phải cấp quyền PMP cho S-mode; địa chỉ base và quyền truy cập còn TBD_HW.
+    design_status: TARGET_BLOCKED
+    note: Thiết kế mục tiêu chưa có implementation hoặc hợp đồng đã duyệt; không sinh test tự động cho baseline
+      hiện hành.
+    implements:
+    - UBOOT-SR-HW-005
+  - id: UBOOT-SDD-SEC-003
+    title: 'Thiết kế submit đồng bộ: đợi mailbox rảnh'
+    refines:
+    - UBOOT-SWS-008
+    - UBOOT-SWS-016
+    description: 'Thiết kế submit đồng bộ: đợi mailbox rảnh; ghi PARAM, ADDR1/ADDR2, barrier rồi CMD cuối; protocol
+      version 1, IRQ_EN=0; không ghi request khi BUSY. Register map và opcode Boot Service đã được mô tả; base/PMP,
+      timeout, cache coherence và giới hạn image của RoT-FW còn TBD. U-Boot chưa có RoT client trong baseline; không
+      kết luận PASS runtime từ đặc tả này.'
+    source_location: 'TBD: U-Boot RoT client chưa hiện thực trong baseline.'
+    declaration: rot_submit(opcode, param, addr1, addr2, response) — API mục tiêu, symbol TBD
+    parameters: opcode 16-bit; PARAM 32-bit; ADDR1/ADDR2 64-bit; timeout TBD_PRODUCT
+    return_value: 0 khi response hợp lệ; lỗi bận/timeout/protocol riêng, không có request ID trên wire.
+    call_context: Một giao dịch đồng bộ, không chồng lấn giao dịch khác
+    algorithm: Chờ BUSY=0 có timeout; ghi PARAM, ADDR1_LO/HI, ADDR2_LO/HI (kể cả các trường không dùng bằng 0);
+      memory barrier; ghi CMD cuối cùng với protocol=1 và IRQ_EN=0. Không ghi request regs khi BUSY. Sau khi response
+      được ACK, chờ kênh IDLE trước giao dịch tiếp.
+    design_status: TARGET_BLOCKED
+    note: Thiết kế mục tiêu chưa có implementation hoặc hợp đồng đã duyệt; không sinh test tự động cho baseline
+      hiện hành.
+    implements:
+    - UBOOT-SR-SEC-001
+    - UBOOT-SR-SEC-005
+  - id: UBOOT-SDD-SEC-004
+    title: 'Thiết kế request VERIFY_IMAGE cho FIT Linux: một RoT manifest image_type KERNEL phủ toàn bộ file FIT
+      gồm Kernel, DTB và initramfs'
+    refines:
+    - UBOOT-SWS-008
+    - UBOOT-SWS-016
+    description: 'Thiết kế request VERIFY_IMAGE cho FIT Linux: một RoT manifest image_type KERNEL phủ toàn bộ file
+      FIT gồm Kernel, DTB và initramfs; opcode 0x0101, START bằng 0, core_id bằng 0xFF, ADDR1 trỏ header+signature
+      căn 8 byte đặt ngay trước FIT, ADDR2 bằng 0; RoT hash FIT tại signed load_address. Register map và opcode
+      Boot Service đã được mô tả; base/PMP, timeout, cache coherence và giới hạn image của RoT-FW còn TBD. U-Boot
+      chưa có RoT client trong baseline; không kết luận PASS runtime từ đặc tả này.'
+    source_location: 'TBD: U-Boot RoT client chưa hiện thực trong baseline.'
+    declaration: rot_verify_image(header_addr, core_id=0xFF, start=false) — API mục tiêu, symbol TBD
+    parameters: OPCODE 0x0101; PARAM[0]=0; PARAM[15:8]=0xFF; ADDR1=fit_addr - region_len, căn 8 byte; region_len
+      = 0x40 + public_key_size nếu đính kèm + 0x40 chữ ký Ed25519, tức 0x80 khi khóa nằm trong efuse và 0xA0 khi
+      đính kèm; ADDR2=0
+    return_value: Response VERIFY_IMAGE chỉ có info 4 byte, không trả địa chỉ image. PASS chỉ khi toàn bộ STATUS
+      hợp lệ; bootm phải chạy trên đúng fit_addr là load_address đã ký. Nếu ICD đổi độ dài thì cần chốt lại trước
+      triển khai.
+    call_context: Sau REPORT(3), GET_VERSION, GET_BOOT_STATE, nạp file FIT đã ký RoT và clean cache; trước bootm
+    algorithm: 'RoT đọc signed load_address và image_size từ header tại ADDR1, hash payload ở DDR, kiểm chữ ký và
+      policy. Request không mang trực tiếp kích thước, thuật toán hoặc request ID. Payload là toàn bộ file FIT Linux
+      (Kernel, DTB, initramfs, metadata), được ký bằng công cụ của RoT (`tools/make_manifest.py` tạo header, `tools/sign_image.py`
+      ký và ghép; `tools/release/rot_image_sign.py` gộp hai bước) với image_type KERNEL (0x07), load_address=entry_address=fit_addr;
+      file ký có dạng header 0x40, public key nếu đính kèm, chữ ký 0x40, rồi FIT. U-Boot đọc header ở đầu file trên
+      QSPI, tính region_len, rồi copy cả file tới fit_addr - region_len để FIT nằm đúng fit_addr. RoT không phân
+      tích FIT, chỉ hash byte. Không dùng FIT_META: RoT-FW đang từ chối FIT_META và KERNEL, INITRD không phải member
+      bundle. Cần nhóm RoT chấp nhận payload KERNEL là FIT và nâng giới hạn image/window cho DDR.'
+    design_status: TARGET_BLOCKED
+    note: Thiết kế mục tiêu chưa có implementation hoặc hợp đồng đã duyệt; không sinh test tự động cho baseline
+      hiện hành.
+    implements:
+    - UBOOT-SR-SEC-001
+    - UBOOT-SR-SEC-006
+  - id: UBOOT-SDD-SEC-005
+    title: 'Thiết kế parser response: chờ RSP_READY'
+    refines:
+    - UBOOT-SWS-008
+    - UBOOT-SWS-007
+    description: 'Thiết kế parser response: chờ RSP_READY; đọc một STATUS snapshot, kiểm RSP_LEN theo opcode và
+      đọc RDATA FIFO; RSP_ACK cả khi lỗi; PASS đòi ERROR/ERR_CAT/WR_REJECT/info đều 0. Register map và opcode Boot
+      Service đã được mô tả; base/PMP, timeout, cache coherence và giới hạn image của RoT-FW còn TBD. U-Boot chưa
+      có RoT client trong baseline; không kết luận PASS runtime từ đặc tả này.'
+    source_location: 'TBD: U-Boot RoT client chưa hiện thực trong baseline.'
+    declaration: rot_read_response(expected_len) — API mục tiêu, symbol TBD
+    parameters: STATUS snapshot; RDATA FIFO; RSP_LEN byte; expected_len theo opcode
+    return_value: PASS hoặc mã lỗi tương ứng; response lỗi không cấp quyền handoff.
+    call_context: Chỉ sau STATUS.RSP_READY=1
+    algorithm: Đọc STATUS một snapshot; kiểm RSP_LEN >=4, chia hết cho 4, không vượt buffer và đúng opcode; đọc
+      đủ RDATA, kể cả ERROR=1; ghi CTRL.RSP_ACK cả khi ERROR hoặc length sai để trả kênh về IDLE. PASS đòi ERROR=0,
+      ERR_CAT=0, WR_REJECT=0, info word=0 và RSP_LEN đúng. ABI không có request ID.
+    design_status: TARGET_BLOCKED
+    note: Thiết kế mục tiêu chưa có implementation hoặc hợp đồng đã duyệt; không sinh test tự động cho baseline
+      hiện hành.
+    implements:
+    - UBOOT-SR-SEC-002
+    - UBOOT-SR-SEC-003
+    - UBOOT-SR-SEC-005
+  - id: UBOOT-SDD-SEC-006
+    title: Thiết kế completion bằng polling STATUS.RSP_READY
+    refines:
+    - UBOOT-SWS-008
+    description: Thiết kế completion bằng polling STATUS.RSP_READY; RSP_LEN khác 0 không phải cờ hoàn tất; U-Boot
+      S-mode không dùng WFI/IRQ. Register map và opcode Boot Service đã được mô tả; base/PMP, timeout, cache coherence
+      và giới hạn image của RoT-FW còn TBD. U-Boot chưa có RoT client trong baseline; không kết luận PASS runtime
+      từ đặc tả này.
+    source_location: 'TBD: U-Boot RoT client chưa hiện thực trong baseline.'
+    declaration: rot_wait_ready(timeout_ms) — API mục tiêu, symbol TBD
+    parameters: STATUS.RSP_READY bit1; IRQ_EN=0; timeout TBD_PRODUCT
+    return_value: READY hoặc timeout; không đọc RDATA trước READY.
+    call_context: Sau ghi CMD, trước đọc STATUS/RDATA
+    algorithm: U-Boot S-mode dùng polling có giới hạn; RSP_READY là dấu hoàn tất, không dùng RSP_LEN!=0, WFI hay
+      interrupt. BUSY giữ 1 khi response chờ ACK; không xóa response cũ bằng ghi CMD mới.
+    design_status: TARGET_BLOCKED
+    note: Thiết kế mục tiêu chưa có implementation hoặc hợp đồng đã duyệt; không sinh test tự động cho baseline
+      hiện hành.
+    implements:
+    - UBOOT-SR-SEC-004
+    - UBOOT-SR-ERR-005
+  - id: UBOOT-SDD-SEC-007
+    title: 'Thiết kế timeout và abort: timeout trước CMD không gửi'
+    refines:
+    - UBOOT-SWS-008
+    - UBOOT-SWS-012
+    description: 'Thiết kế timeout và abort: timeout trước CMD không gửi; timeout sau CMD ghi ABORT, xử lý race
+      response/abort rồi chờ IDLE; buffer không tái dùng khi BUSY; race cần RoT/HW chốt. Register map và opcode
+      Boot Service đã được mô tả; base/PMP, timeout, cache coherence và giới hạn image của RoT-FW còn TBD. U-Boot
+      chưa có RoT client trong baseline; không kết luận PASS runtime từ đặc tả này.'
+    source_location: 'TBD: U-Boot RoT client chưa hiện thực trong baseline.'
+    declaration: rot_abort_after_timeout() — API mục tiêu, symbol TBD
+    parameters: CTRL.ABORT bit0; STATUS.BUSY, RSP_READY, ABORT_PEND; timeout TBD_PRODUCT
+    return_value: Timeout hoặc abort-failed; cả hai đều chặn handoff.
+    call_context: Khi chờ BUSY=0 hoặc RSP_READY=1 quá hạn
+    algorithm: Nếu kênh BUSY trước CMD quá hạn thì không gửi. Nếu quá hạn sau CMD, ghi ABORT; nếu response đến cùng
+      lúc, đọc/bỏ response và ACK, chờ IDLE nhưng vẫn trả timeout. Không tái dùng header/payload khi kênh còn BUSY.
+      Nhánh race là đề xuất cần RoT/HW chốt (OP-01/07).
+    design_status: TARGET_BLOCKED
+    note: Thiết kế mục tiêu chưa có implementation hoặc hợp đồng đã duyệt; không sinh test tự động cho baseline
+      hiện hành.
+    implements:
+    - UBOOT-SR-SEC-004
+    - UBOOT-SR-ERR-005
+  - id: UBOOT-SDD-SEC-008
+    title: Thiết kế clean cache cả header cộng signature và payload tại signed load_address trước barrier và CMD
+    refines:
+    - UBOOT-SWS-008
+    - UBOOT-SWS-010
+    description: Thiết kế clean cache cả header+signature và payload tại signed load_address trước barrier/CMD;
+      phải chứng minh RoT DMA coherent hoặc có flush thật vì flush_dcache_range baseline là weak no-op. Register
+      map và opcode Boot Service đã được mô tả; base/PMP, timeout, cache coherence và giới hạn image của RoT-FW
+      còn TBD. U-Boot chưa có RoT client trong baseline; không kết luận PASS runtime từ đặc tả này.
+    source_location: 'TBD: U-Boot RoT client chưa hiện thực trong baseline.'
+    declaration: rot_prepare_dma_buffers(header_range, payload_range) — API mục tiêu, symbol TBD
+    parameters: Header+key+signature và toàn bộ payload tại signed load_address
+    return_value: 0 chỉ khi cache/DMA contract đã được xác minh; hiện TBD_HW, không suy PASS từ lời gọi flush.
+    call_context: Trước memory barrier và ghi CMD VERIFY_IMAGE
+    algorithm: Đưa cả hai vùng ra DDR để RoT DMA đọc đúng byte; barrier trước CMD. Baseline RISC-V flush_dcache_range
+      là weak no-op; chỉ dùng khi đã chứng minh đường DMA coherent hoặc có cache clean thật. Sau PASS không ghi
+      vào vùng FIT cho tới khi bootm copy xong Kernel, DTB, initramfs; policy KERNEL của RoT không khóa vùng này.
+      Không dùng booti vì booti dời Image vào vùng U-Boot bị khóa. Theo tài liệu giải thích VERIFY_IMAGE của RoT,
+      vùng đang được kiểm tra bị khóa ghi từ lúc RoT bắt đầu kiểm tra; ghi vào vùng bị khóa gây lỗi bus (trên RISC-V
+      là store access fault), nên U-Boot không ghi vào header và FIT trong lúc chờ response, và không ghi vào vùng
+      nạp ban đầu của chính U-Boot (bị khóa until handoff). RoT báo PASS nhưng code chạy khác thì nguyên nhân gần
+      như chắc chắn là cache chưa được flush trước khi gọi.
+    design_status: TARGET_BLOCKED
+    note: Thiết kế mục tiêu chưa có implementation hoặc hợp đồng đã duyệt; không sinh test tự động cho baseline
+      hiện hành.
+    implements:
+    - UBOOT-SR-SEC-006
+  - id: UBOOT-SDD-SEC-009
+    title: Security Gate chỉ cấp handoff khi report bắt buộc và verify đều PASS, response thuộc cùng chu kỳ mailbox,
+      buffer không đổi và đúng artifact được boot
+    refines:
+    - UBOOT-SWS-007
+    description: Security Gate chỉ cấp handoff khi report bắt buộc và verify đều PASS, response thuộc cùng chu kỳ
+      mailbox, buffer không đổi và đúng artifact được boot; mặc định DENY. Register map và opcode Boot Service đã
+      được mô tả; base/PMP, timeout, cache coherence và giới hạn image của RoT-FW còn TBD. U-Boot chưa có RoT client
+      trong baseline; không kết luận PASS runtime từ đặc tả này.
+    source_location: 'TBD: U-Boot RoT client chưa hiện thực trong baseline.'
+    declaration: rot_security_gate(transaction_result, boot_artifact) — API mục tiêu, symbol TBD
+    parameters: Kết quả cùng giao dịch mailbox đã chờ IDLE; artifact và vùng đã verify
+    return_value: ALLOW hoặc DENY; mặc định DENY.
+    call_context: Ngay trước booti/bootm
+    algorithm: Chỉ cấp handoff khi REPORT_STAGE_COMPLETE bắt buộc đã thành công, VERIFY_IMAGE trả STATUS/RDATA sạch,
+      buffer không đổi và artifact được boot là artifact đã verify. Không dùng request ID giả; tuần tự kênh IDLE,
+      BUSY, RSP_READY, ACK, IDLE ràng buộc response với giao dịch.
+    design_status: TARGET_BLOCKED
+    note: Thiết kế mục tiêu chưa có implementation hoặc hợp đồng đã duyệt; không sinh test tự động cho baseline
+      hiện hành.
+    implements:
+    - UBOOT-SR-SEC-002
+    - UBOOT-SR-SEC-003
+    - UBOOT-SR-SEC-005
+  - id: UBOOT-SDD-SEC-010
+    title: 'Lỗi RoT, timeout, response sai hoặc buffer thay đổi đều fail-closed: không chạy image bị từ chối, không
+      fallback sang image dự phòng hay raw booti'
+    refines:
+    - UBOOT-SWS-007
+    - UBOOT-SWS-012
+    - UBOOT-SWS-014
+    description: 'Lỗi RoT, timeout, response sai hoặc buffer thay đổi đều fail-closed: không chạy image bị từ chối,
+      không fallback sang image dự phòng hay raw booti; thử lại chỉ khi policy sản phẩm cho phép, bằng cách nạp
+      lại cùng image và gửi lại VERIFY_IMAGE qua RoT. Register map và opcode Boot Service đã được mô tả; base/PMP,
+      timeout, cache coherence và giới hạn image của RoT-FW còn TBD. U-Boot chưa có RoT client trong baseline; không
+      kết luận PASS runtime từ đặc tả này.'
+    source_location: 'TBD: U-Boot RoT client chưa hiện thực trong baseline.'
+    declaration: rot_fail_closed(error) — API mục tiêu, symbol TBD
+    parameters: Lỗi MMIO, status, timeout, manifest, chữ ký, rollback hoặc profile
+    return_value: Trả lỗi và giữ quyền tại U-Boot; không phát hành handoff.
+    call_context: Mọi nhánh lỗi secure boot
+    algorithm: 'Ghi ERR_CAT và INFO, không lộ bí mật; không gọi booti/bootm, không fallback sang image dự phòng
+      hay raw booti. Phân loại theo tài liệu RoT: lỗi firmware (MANIFEST, SIGNATURE, ROLLBACK) cần build và ký lại;
+      lỗi cách gọi (RANGE, STATE, DENIED, REQUEST, UNSUPPORTED, LIFECYCLE) thì U-Boot gọi GET_BOOT_STATE và GET_VERSION
+      để ghi chẩn đoán; lỗi phía RoT (WORK_BOUND, INTERNAL, CORE_START) báo nhóm RoT. Sau FAIL, boot state không
+      đổi và RoT đã mở khóa, nên có thể thử lại; việc thử lại do policy sản phẩm quyết định (mặc định không, số
+      lần TBD_PRODUCT) và mỗi lần phải nạp lại cùng image rồi gửi lại VERIFY_IMAGE qua RoT. RoT-FW bản development
+      báo lỗi chữ ký, khóa, phiên bản qua UART rồi vẫn cho chạy; kết quả này không là bằng chứng production PASS.'
+    design_status: TARGET_BLOCKED
+    note: Thiết kế mục tiêu chưa có implementation hoặc hợp đồng đã duyệt; không sinh test tự động cho baseline
+      hiện hành.
+    implements:
+    - UBOOT-SR-SEC-003
+    - UBOOT-SR-SEC-007
+    - UBOOT-SR-ERR-004
+  - id: UBOOT-SDD-SEC-011
+    title: REPORT_STAGE_COMPLETE 0x0105 là giao dịch mailbox đầu tiên của U-Boot sau handoff
+    refines:
+    - UBOOT-SWS-008
+    - UBOOT-SWS-016
+    description: REPORT_STAGE_COMPLETE 0x0105 là giao dịch mailbox đầu tiên của U-Boot sau handoff; PARAM là step
+      của U-Boot trong profile RoT-FW (step 3 với profile SOVRA), ADDR1=ADDR2=0, response 4 byte; sau đó mới GET_VERSION,
+      GET_BOOT_STATE và VERIFY_IMAGE. Register map và opcode Boot Service đã được mô tả; base/PMP, timeout, cache
+      coherence và giới hạn image của RoT-FW còn TBD. U-Boot chưa có RoT client trong baseline; không kết luận PASS
+      runtime từ đặc tả này.
+    source_location: 'TBD: U-Boot RoT client chưa hiện thực trong baseline.'
+    declaration: rot_report_stage_complete(step) — API mục tiêu, symbol TBD
+    parameters: OPCODE 0x0105; PARAM[7:0]=step của stage báo; ADDR1=ADDR2=0; RSP_LEN=4
+    return_value: Info 0 và STATUS sạch là thành công; INVALID_STATE, timeout hoặc malformed response đều chặn handoff.
+    call_context: Giao dịch mailbox đầu tiên của U-Boot sau handoff, trước GET_VERSION, GET_BOOT_STATE và VERIFY_IMAGE
+    algorithm: 'U-Boot là bên báo step 3 (chốt 2026-11-23), OpenSBI không dùng mailbox. Theo hướng dẫn RoT mục 6.7,
+      REPORT là giao dịch đầu tiên: gửi ngay sau khởi tạo driver mailbox, PARAM[7:0] là step của U-Boot lấy từ cấu
+      hình board (3 với profile SOVRA ID 3: SPL step2, FIT_META step3, KERNEL step4). Sau REPORT PASS mới gửi GET_VERSION
+      (0x0501, RSP_LEN=20) kiểm protocol=1 và capability VERIFY_IMAGE bit0, rồi GET_BOOT_STATE (0x0102, RSP_LEN=20)
+      kiểm boot_state STEP_3_OK, profile_id và next_step 4. Lỗi report chặn secure boot.'
+    design_status: TARGET_BLOCKED
+    note: Thiết kế mục tiêu chưa có implementation hoặc hợp đồng đã duyệt; không sinh test tự động cho baseline
+      hiện hành.
+    implements:
+    - UBOOT-SR-SEC-008
+- heading: Thiết kế chi tiết xử lý lỗi
+  level: 2
+  role: design
+  items:
+  - id: UBOOT-SDD-ERR-001
+    title: Lỗi probe và read của source được chuẩn hóa kèm source, operation và code
+    refines:
+    - UBOOT-SWS-012
+    - UBOOT-SWS-003
+    description: Lỗi probe/read của source được chuẩn hóa kèm source, operation và code; Boot Policy quyết định
+      stop/retry/fallback, không để driver tự chọn source khác. Giá trị triển khai cụ thể và tiêu chí biên phải
+      được đối chiếu với spec đầu vào, cấu hình U-Boot và revision phần cứng trước khi phê duyệt.
+    source_location: 'TBD: source/symbol chưa được xác định trong baseline.'
+    declaration: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    parameters: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    return_value: 'TBD: chưa có symbol hoặc hợp đồng trả về được chốt; không sinh assertion/PASS từ trường này.'
+    call_context: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    algorithm: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    figure: null
+    design_status: PARTIAL_TBD
+    note: Thiết kế mới hoàn thiện một phần hoặc còn thiếu symbol/giá trị biên; chỉ giữ trace, chưa sinh test tự
+      động.
+    implements:
+    - UBOOT-SR-ERR-001
+    - UBOOT-SR-ENV-005
+  - id: UBOOT-SDD-ERR-002
+    title: Lỗi magic, parse, size, range, overlap, hash hoặc signature được phát hiện trước handoff và ánh xạ thành
+      nhóm lỗi không hợp lệ tương ứng
+    refines:
+    - UBOOT-SWS-012
+    - UBOOT-SWS-006
+    description: Lỗi magic, parse, size, range, overlap, hash hoặc signature được phát hiện trước handoff và ánh
+      xạ thành nhóm lỗi không hợp lệ tương ứng. Giá trị triển khai cụ thể và tiêu chí biên phải được đối chiếu với
+      spec đầu vào, cấu hình U-Boot và revision phần cứng trước khi phê duyệt.
+    source_location: 'TBD: source/symbol chưa được xác định trong baseline.'
+    declaration: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    parameters: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    return_value: 'TBD: chưa có symbol hoặc hợp đồng trả về được chốt; không sinh assertion/PASS từ trường này.'
+    call_context: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    algorithm: Chưa hoàn thiện — sẽ cập nhật khi rà soát cụm tương ứng.
+    figure: null
+    design_status: PARTIAL_TBD
+    note: Thiết kế mới hoàn thiện một phần hoặc còn thiếu symbol/giá trị biên; chỉ giữ trace, chưa sinh test tự
+      động.
+    implements:
+    - UBOOT-SR-ERR-002
+    - UBOOT-SR-ERR-004
+  - id: UBOOT-SDD-ERR-003
+    title: Baseline dùng biến boot_errmsg chứa token lỗi và boot_fail in token ra console rồi trả false
+    refines:
+    - UBOOT-SWS-012
+    - UBOOT-SWS-013
+    description: Baseline dùng biến boot_errmsg chứa token lỗi và boot_fail in token ra console rồi trả false; không
+      có error record gồm stage, source, operation, code. Nhánh copy hoặc đọc kích thước lỗi có thể tới boot_fail
+      khi token còn rỗng; chuẩn hóa bản ghi lỗi và bảo đảm mọi nhánh có token là mục tiêu TBD. Giá trị triển khai
+      cụ thể và tiêu chí biên phải được đối chiếu với spec đầu vào, cấu hình U-Boot và revision phần cứng trước
+      khi phê duyệt.
+    source_location: 'board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env: boot_errmsg, boot_fail'
+    declaration: 'boot_errmsg; boot_fail=echo ERROR: ${boot_errmsg}; false'
+    parameters: single reason token; no structured record
+    return_value: boot_fail in boot_errmsg và trả false; token có thể rỗng khi lệnh trung gian lỗi.
+    call_context: On boot failure
+    algorithm: Một số check gán boot_errmsg; boot_fail in token rồi trả false. Lỗi lệnh trung gian có thể không
+      gán token; stage/source/operation/code còn TBD.
+    figure: null
+    design_status: BASELINE_MAPPED
+    note: Có vị trí mã/cấu hình trong baseline; được phép soạn test nhưng verdict vẫn cần evidence thực thi.
+    implements:
+    - UBOOT-SR-ERR-003
+  - id: UBOOT-SDD-ERR-004
+    title: Bảng quyết định lỗi quy định rõ stop, retry hữu hạn hoặc fallback theo từng lớp lỗi
+    refines:
+    - UBOOT-SWS-012
+    - UBOOT-SWS-015
+    description: Bảng quyết định lỗi quy định rõ stop, retry hữu hạn hoặc fallback theo từng lớp lỗi; mọi lỗi security
+      và điều kiện bắt buộc chưa đạt đều chặn Linux handoff. Giá trị triển khai cụ thể và tiêu chí biên phải được
+      đối chiếu với spec đầu vào, cấu hình U-Boot và revision phần cứng trước khi phê duyệt.
+    source_location: 'board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env: boot_fail; common/autoboot.c'
+    declaration: boot policy and error branch
+    parameters: stop/retry/fallback decision
+    return_value: boot_fail trả false và giữ đường chạy ở U-Boot nếu handoff không xảy ra; không có retry/fallback
+      tự động được chứng minh ở baseline.
+    call_context: After source, loader or security error
+    algorithm: Apply policy; security and mandatory-condition failures stop handoff.
+    figure: null
+    design_status: BASELINE_MAPPED
+    note: Có vị trí mã/cấu hình trong baseline; được phép soạn test nhưng verdict vẫn cần evidence thực thi.
+    implements:
+    - UBOOT-SR-ENV-005
+    - UBOOT-SR-ERR-004
+    - UBOOT-SR-ERR-005
+  - id: UBOOT-SDD-ERR-005
+    title: 'Thiết kế recovery_dispatch(cause_by_source, policy): lưu nguyên nhân theo source, thử đúng thứ tự allowlist'
+    refines:
+    - UBOOT-SWS-012
+    description: 'Thiết kế recovery_dispatch(cause_by_source, policy): lưu nguyên nhân theo source, thử đúng thứ
+      tự allowlist; hết nguồn thì chuyển recovery được duyệt và không handoff; recovery target và symbol TBD. Giá
+      trị triển khai cụ thể và tiêu chí biên phải được đối chiếu với spec đầu vào, cấu hình U-Boot và revision phần
+      cứng trước khi phê duyệt.'
+    source_location: 'TBD: U-Boot RoT client chưa hiện thực trong baseline.'
+    declaration: recovery_dispatch(causes_by_source, boot_policy) — target API, symbol TBD
+    parameters: Ordered allowlist of sources, per-source cause, retry budget and approved recovery target
+    return_value: RECOVERY_ENTERED or ERROR; no Linux handoff on exhausted sources.
+    call_context: After every permitted source failed; before any handoff
+    algorithm: Append one stable cause per attempted source; do not try any source outside allowlist. When exhausted,
+      print ordered summary and enter approved recovery endpoint. Missing recovery endpoint is a design blocker,
+      not permission to boot an unverified raw image.
+    design_status: PARTIAL_TBD
+    note: Thiết kế mới hoàn thiện một phần hoặc còn thiếu symbol/giá trị biên; chỉ giữ trace, chưa sinh test tự
+      động.
+    implements:
+    - UBOOT-SR-ERR-006
+- heading: Thuật ngữ và viết tắt
+  role: glossary
+  body:
+  - glossary: auto
+- heading: Phân rã thiết kế
+  role: allocation
+  appendix: true
+  body:
+  - allocation:
+      of: AD
+      by: DD
+      field: refines
+      caption: Liên kết Software Spec đến Software Detail Design
+      cols:
+      - UBOOT-SWS
+      - Tên quyết định
+      - UBOOT-SDD
+      widths:
+      - 4.0
+      - 6.2
+      - 6.3
+      all: true

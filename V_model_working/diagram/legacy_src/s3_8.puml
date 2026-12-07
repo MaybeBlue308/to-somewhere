@@ -1,0 +1,41 @@
+@startuml
+' Trình tự secure boot toàn hệ thống theo boot profile trong rot/configs/sovra/sovra.dts (profile_id 3):
+' FSBL, SPL, bundle FIT {OpenSBI, U-Boot, DTB}, KERNEL. Mọi request đi qua boot mailbox n = 0.
+' Đây là thiết kế mục tiêu; U-Boot chưa có RoT client, RoT-FW hiện từ chối FIT_META.
+hide footbox
+participant "RoT-FW" as ROT
+participant "FSBL\nstep 1" as FSBL
+participant "SPL\nstep 2" as SPL
+participant "OpenSBI\nstep 3" as SBI
+participant "U-Boot\nstep 3" as UB
+participant "Linux\nstep 4" as LNX
+
+ROT -> ROT : verify FSBL\nSTEP_1_OK
+ROT -> FSBL : nhả core 0
+FSBL -> ROT : REPORT(1)
+FSBL -> ROT : VERIFY(SPL)
+ROT --> FSBL : info 0, STEP_2_OK
+FSBL -> SPL : chuyển điều khiển
+SPL -> ROT : REPORT(2)
+SPL -> ROT : VERIFY(FIT_META), START = 1
+note right of ROT
+  Cần RoT-FW hỗ trợ FIT_META;
+  source hiện trả POLICY_DENIED.
+end note
+ROT --> SPL : info 0, STEP_3_OK\nkhóa OpenSBI, U-Boot
+ROT -> SBI : nhả core 1..3
+SPL -> SBI : core 0 vào OpenSBI
+SBI -> UB : a0 hart ID, a1 FDT
+UB -> ROT : REPORT(3)
+ROT --> UB : info 0, mở khóa\nvùng của step 1, 2
+UB -> ROT : GET_VERSION, GET_BOOT_STATE
+ROT --> UB : STEP_3_OK, next_step 4
+UB -> UB : nạp file FIT đã ký RoT\ntới fit_addr - region_len
+UB -> ROT : VERIFY(FIT, type KERNEL)\nSTART = 0
+ROT -> ROT : hash toàn bộ FIT\nkiểm chữ ký
+ROT --> UB : info 0, STEP_4_OK
+UB -> UB : bootm fit_addr#conf\ncopy Kernel, DTB, initramfs
+UB -> LNX : bootm go
+LNX -> ROT : REPORT(4), TBD driver Linux
+ROT --> LNX : OS_RUNNING\nmở khóa U-Boot
+@enduml

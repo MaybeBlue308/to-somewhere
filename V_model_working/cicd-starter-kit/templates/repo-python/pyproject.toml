@@ -1,0 +1,10 @@
+[project]
+name = "npu-tool"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = []          # ghim phiên bản dependency thật ở đây, ví dụ "numpy==2.1.3"
+
+[tool.pytest.ini_options]
+# Tên hàm test là mã test (NPU_UT_0001), giống C và C++.
+python_functions = "NPU_*_* test_*"
+junit_family = "xunit2"

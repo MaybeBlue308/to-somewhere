@@ -1,0 +1,37 @@
+@startuml
+' Một giao dịch Boot Service do U-Boot S-mode gửi: MMIO 32-bit đơn, polling, không IRQ.
+' Thanh ghi và thứ tự theo rot/docs/HDSD_RoT_BootService.md mục 4 và 5.
+hide footbox
+autonumber
+participant "U-Boot\nrot_submit()" as UB
+participant "Boot mailbox" as MBX
+participant "RoT-FW" as ROT
+participant "DDR" as DDR
+
+UB -> UB : clean cache vùng RoT đọc
+UB -> MBX : chờ STATUS.BUSY = 0
+UB -> MBX : ghi PARAM, ADDR1, ADDR2\ntrường không dùng bằng 0
+UB -> UB : fence
+UB -> MBX : ghi CMD sau cùng\nPROTO_VER 1, IRQ_EN 0
+MBX -> ROT : BUSY = 1\nkhóa thanh ghi
+ROT -> DDR : DMA đọc ADDR1\nvà payload
+ROT -> ROT : kiểm header, policy\nhash, chữ ký
+ROT -> MBX : RDATA, RSP_READY\nERROR, ERR_CAT, RSP_LEN
+note over UB, MBX : U-Boot đọc STATUS định kỳ tới RSP_READY
+alt RSP_READY = 1 trước timeout
+  UB -> MBX : đọc STATUS một lần
+  UB -> MBX : đọc RSP_LEN / 4 word RDATA
+  UB -> MBX : ghi CTRL.RSP_ACK, kể cả lỗi
+  MBX --> UB : BUSY = 0, IDLE
+  UB -> UB : PASS khi ERROR, ERR_CAT\nWR_REJECT, info đều 0
+else hết timeout
+  UB -> MBX : ghi CTRL.ABORT
+  alt RoT xác nhận abort
+    MBX --> UB : BUSY = 0
+  else response tới trước abort
+    MBX --> UB : RSP_READY = 1
+    UB -> MBX : đọc response, RSP_ACK
+  end
+  UB -> UB : trả timeout\nchặn handoff
+end
+@enduml

@@ -1,0 +1,52 @@
+digraph BootChain {
+  // Chuỗi secure boot SOVRA theo privilege mode và boot state của RoT (rot/configs/sovra/sovra.dts, profile_id 3).
+  // Cột trái: boot state RoT-FW giữ (HDSD A.1). Cột phải: stage trên application core.
+  // Nét liền: chuyển điều khiển giữa stage, hoặc RoT đổi state, nhả core (nhãn ghi rõ). Nền vàng: boot state RoT.
+  // Nét đứt cam: request Boot Service mục tiêu; mũi tên chỉ tới state mà request làm chuyển.
+  graph [rankdir=TB, splines=spline, nodesep=1.15, ranksep=0.32, pad=0.2, newrank=true, bgcolor=white];
+  node [shape=box, style="rounded,filled", color="#000000", fillcolor="#DAE8FC", fontcolor="#1F4E79", penwidth=1.3, margin="0.14,0.07", width=2.4];
+  edge [color="#000000", penwidth=1.3, arrowsize=0.75, fontcolor="#000000"];
+
+  subgraph cluster_rot {
+    label="RoT-FW boot state"; labeljust=l; style="rounded,filled"; color="#000000"; fillcolor="#FFFFFF"; fontcolor="#000000"; margin=10; fontname="Arial Bold";
+    node [fillcolor="#FFF2CC", color="#000000", fontcolor="#7F6000", width=1.9];
+    rom [label="RoT BootROM\nverify RoT-FW", fontname="Arial Bold"];
+    s1  [label="STEP_1_OK\nRoT verify FSBL", fontname="Arial Bold"];
+    s2  [label="STEP_2_OK", fontname="Arial Bold"];
+    s3  [label="STEP_3_OK\nkhóa OpenSBI, U-Boot", fontname="Arial Bold"];
+    s4  [label="STEP_4_OK\nFIT Linux, chỉ đo", fontname="Arial Bold"];
+    osr [label="OS_RUNNING", fontname="Arial Bold"];
+    rom -> s1 -> s2 -> s3 -> s4 -> osr [color="#000000"];
+  }
+  subgraph cluster_m {
+    label="M-mode"; labeljust=r; style="rounded,filled"; color="#000000"; fillcolor="#FFFFFF"; fontcolor="#000000"; margin=10; fontname="Arial Bold";
+    fsbl [label="FSBL, step 1", fontname="Arial Bold"];
+    spl  [label="SPL, step 2\nTBD: SOVRA có dùng SPL", fontname="Arial Bold"];
+    sbi  [label="OpenSBI, step 3\n0x80000000", fontname="Arial Bold"];
+  }
+  subgraph cluster_s {
+    label="S-mode"; labeljust=r; style="rounded,filled"; color="#000000"; fillcolor="#FFFFFF"; fontcolor="#000000"; margin=10; fontname="Arial Bold";
+    ub    [label="U-Boot, step 3\n0x80200000", fillcolor="#DAE8FC", color="#000000", fontcolor="#1F4E79", fontname="Arial Bold"];
+    linux [label="Linux, step 4\nKernel, DTB, initramfs từ FIT", fillcolor="#D5E8D4", color="#000000", fontcolor="#1E5631", fontname="Arial Bold"];
+  }
+
+  fsbl -> spl -> sbi;
+  sbi -> ub [label=" a0 hart ID, a1 FDT"];
+  ub -> linux [label=" bootm go"];
+
+  s1 -> fsbl [label="nhả core 0", color="#000000", fontcolor="#000000"];
+  s3 -> sbi  [label="nhả core 1..3", color="#000000", fontcolor="#000000"];
+
+  edge [style=dashed, color="#000000", fontcolor="#000000", constraint=false];
+  fsbl  -> s2  [label="REPORT(1)\nVERIFY(SPL)"];
+  spl   -> s3  [label="REPORT(2)\nVERIFY(FIT_META)"];
+  ub    -> s4  [label="REPORT(3)\nVERIFY(FIT)"];
+  linux -> osr [label="REPORT(4)"];
+
+  { rank=same; rom; }
+  { rank=same; s1; fsbl; }
+  { rank=same; s2; spl; }
+  { rank=same; s3; sbi; }
+  { rank=same; s4; ub; }
+  { rank=same; osr; linux; }
+}

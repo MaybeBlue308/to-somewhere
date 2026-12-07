@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "generated_at": "2026-11-18T03:15:15.719923+00:00",
+  "scope": "host source-contract only; no board programming/runtime verdict",
+  "source_root": "/ssd3/workspaces-ssd/khoand30/working/u-boot_working",
+  "source_git": {
+    "commit": "a34777a998d3936357ffdd55f7acb3f64ebdaf06",
+    "branch": "docs/modify-document",
+    "dirty": false
+  },
+  "tests": 9,
+  "passed": 9,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "junit": "/ssd3/workspaces-ssd/khoand30/working/V_model_working/output/test-results/uboot-unit-contracts.xml"
+}

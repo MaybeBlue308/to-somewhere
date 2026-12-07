@@ -1,0 +1,29 @@
+digraph FitRotLayout {
+  // File FIT Linux được ký RoT bằng tools/make_manifest.py và tools/sign_image.py, và vị trí trong DDR khi U-Boot gửi VERIFY_IMAGE.
+  // Ô vàng: byte RoT xác thực ở step 4 (chưa tích hợp). Ô xanh dương: bản copy do bootm tạo sau khi verify.
+  graph [rankdir=LR, splines=spline, nodesep=0.3, ranksep=0.55, pad=0.2, bgcolor=white];
+  node [shape=plain, fontcolor="#15324F", color="#000000"];
+  edge [color="#000000", penwidth=1.3, arrowsize=0.75, fontcolor="#000000"];
+
+  file [label=<
+    <table border="1" cellborder="1" cellspacing="0" cellpadding="5" color="#000000">
+      <tr><td bgcolor="#DAE8FC"><font color="#1F4E79"><b>linux.itb.signed trên QSPI</b></font></td></tr>
+      <tr><td port="h" bgcolor="#FFF2CC" align="left" balign="left"><font color="#7F6000"><b>header 0x40, image_type 0x07<br align="left"/>load = entry = fit_addr<br align="left"/></b></font></td></tr>
+      <tr><td port="s" bgcolor="#FFF2CC" align="left" balign="left"><font color="#7F6000"><b>public key nếu đính kèm<br align="left"/>chữ ký Ed25519, 0x40 byte<br align="left"/>region_len = 0x80 hoặc 0xA0<br align="left"/></b></font></td></tr>
+      <tr><td port="f" bgcolor="#FFF2CC" align="left" balign="left"><font color="#7F6000"><b>FIT .itb: metadata, Kernel<br align="left"/>DTB Linux, initramfs<br align="left"/></b></font></td></tr>
+    </table>>];
+
+  ddr [label=<
+    <table border="1" cellborder="1" cellspacing="0" cellpadding="5" color="#000000">
+      <tr><td colspan="2" bgcolor="#DAE8FC"><font color="#1F4E79"><b>DDR</b></font></td></tr>
+      <tr><td bgcolor="#DAE8FC"><font color="#1F4E79"><b>Địa chỉ</b></font></td><td bgcolor="#DAE8FC"><font color="#1F4E79"><b>Nội dung</b></font></td></tr>
+      <tr><td port="h" bgcolor="#FFF2CC" align="left" balign="left"><font color="#7F6000"><b>fit_addr - region_len</b></font></td><td bgcolor="#FFF2CC" align="left" balign="left"><font color="#7F6000"><b>ADDR1: header, key nếu có, chữ ký<br align="left"/>khóa ghi khi RoT kiểm tra<br align="left"/></b></font></td></tr>
+      <tr><td port="f" bgcolor="#FFF2CC" align="left" balign="left"><font color="#7F6000"><b>fit_addr</b></font></td><td bgcolor="#FFF2CC" align="left" balign="left"><font color="#7F6000"><b>FIT, RoT hash toàn bộ<br align="left"/>không khóa sau verify<br align="left"/></b></font></td></tr>
+      <tr><td port="k" bgcolor="#DAE8FC" align="left" balign="left"><font color="#1F4E79"><b>load của Kernel</b></font></td><td bgcolor="#DAE8FC" align="left" balign="left"><font color="#1F4E79"><b>Kernel, bootm copy sau PASS</b></font></td></tr>
+      <tr><td port="d" bgcolor="#DAE8FC" align="left" balign="left"><font color="#1F4E79"><b>FDT</b></font></td><td bgcolor="#DAE8FC" align="left" balign="left"><font color="#1F4E79"><b>DTB copy, bootm sửa<br align="left"/></b></font></td></tr>
+      <tr><td port="r" bgcolor="#DAE8FC" align="left" balign="left"><font color="#1F4E79"><b>initramfs</b></font></td><td bgcolor="#DAE8FC" align="left" balign="left"><font color="#1F4E79"><b>initramfs do bootm copy</b></font></td></tr>
+    </table>>];
+
+  file:h -> ddr:h [label="cp.b"];
+  file:f -> ddr:f;
+}

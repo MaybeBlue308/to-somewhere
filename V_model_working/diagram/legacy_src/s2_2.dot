@@ -1,0 +1,33 @@
+digraph SovraUbootBaseline {
+  // Baseline hiện tại của SW_U-boot: boot raw QSPI bằng cp.b và booti, chưa có RoT client, FIT hay kiểm chữ ký.
+  // Địa chỉ theo viettel_sovra_rocket.env và layout QSPI ở S3. Hàng trên: đầu vào; hàng dưới: đầu ra. Xám nét đứt: chưa có.
+  graph [rankdir=TB, splines=ortho, nodesep=0.35, ranksep=0.6, pad=0.2, newrank=true, bgcolor=white];
+  node [shape=box, style="rounded,filled", color="#000000", fillcolor="#DAE8FC", fontcolor="#1F4E79", penwidth=1.2, margin="0.14,0.09", width=1.8];
+  edge [color="#000000", penwidth=1.3, arrowsize=0.75, fontcolor="#000000"];
+
+  sbi   [label="OpenSBI fw_jump\n0x80000000", fontname="Arial Bold"];
+  uart  [label="UART console\nlog, lệnh debug", fontname="Arial Bold"];
+  miss  [label="Chưa có trong baseline\nRoT client, VERIFY_IMAGE\nFIT, kiểm chữ ký\neMMC, Ethernet, I2C", style="rounded,dashed,filled", fillcolor="#FFF2CC", color="#000000", fontcolor="#7F6000", fontname="Arial Bold"];
+
+  uboot [label="U-Boot 0x80200000\nbootcmd_qspi, run boot_qspi\ncheck_dtb, check_kernel, get_rootfs_size\ncp.b, booti", fillcolor="#DAE8FC", color="#000000", fontcolor="#1F4E79", penwidth=1.6, margin="0.3,0.16", width=5.2, fontname="Arial Bold"];
+
+  ps    [label="PS QSPI, aperture 0xC0000000\nDTB +0x00500000\nImage +0x00600000\ninitramfs +0x01A00000", fillcolor="#DAE8FC", color="#000000", fontcolor="#1F4E79", fontname="Arial Bold"];
+  nor   [label="External SPI NOR\nEnvironment 0x00700000\nbản dự phòng 0x00780000", fillcolor="#DAE8FC", color="#000000", fontcolor="#1F4E79", fontname="Arial Bold"];
+  ddr   [label="DDR\nImage 0x81000000\nDTB 0x82000000\ninitramfs 0x84000000", fontname="Arial Bold"];
+  linux [label="Linux\nImage, initrd, FDT\nkhông qua RoT", fillcolor="#D5E8D4", color="#000000", fontcolor="#1E5631", fontname="Arial Bold"];
+  fail  [label="boot_fail\nin lỗi, về console", fillcolor="#FFE6CC", color="#000000", fontcolor="#A04000", fontname="Arial Bold"];
+
+  sbi -> uboot [xlabel="a0 hart ID\na1 FDT"];
+  uart -> uboot [xlabel="log, lệnh", dir=both];
+  uboot -> miss [style=dotted, arrowhead=none, color="#000000"];
+  ps -> uboot [xlabel="đọc raw", color="#000000", fontcolor="#000000"];
+  nor -> uboot [xlabel="load, save", dir=both, color="#000000", fontcolor="#000000"];
+  uboot -> ddr [xlabel="cp.b"];
+  uboot -> linux [xlabel="booti", color="#000000", fontcolor="#000000"];
+  uboot -> fail [xlabel="thiếu nguồn,\nbooti trả về", color="#000000", fontcolor="#000000"];
+
+  { rank=same; sbi; uart; ps; nor; }
+  { rank=same; ddr; linux; fail; miss; }
+  sbi -> uart -> ps -> nor [style=invis];
+  ddr -> linux -> fail -> miss [style=invis];
+}

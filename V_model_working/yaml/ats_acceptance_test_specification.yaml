@@ -1,0 +1,285 @@
+doc_type: ATS
+doc_name: Acceptance-Test-Specification
+title: ĐẶC TẢ KIỂM THỬ NGHIỆM THU U-BOOT
+version: V0.1
+status: Draft
+date: '2026-11-26'
+item_fields:
+- - objective
+  - Mục tiêu
+- - verifies
+  - Kiểm chứng
+- - env
+  - Môi trường
+- - precond
+  - Điều kiện trước
+- - steps
+  - Các bước
+- - expected
+  - Kết quả mong đợi
+- - automation
+  - Cách chạy
+- - evidence_required
+  - Bằng chứng cần thu
+approvals:
+  prepared:
+    name: Nguyễn Đăng Khoa
+    date: '2026-11-26'
+  reviewed:
+    name: ''
+    date: ''
+  approved:
+    name: ''
+    date: ''
+history:
+- version: V0.1
+  date: '2026-11-26'
+  author: Nguyễn Đăng Khoa
+  change: Tạo mới tài liệu thiết kế U-boot theo chuẩn V-model
+sections:
+- heading: Giới thiệu
+  role: introduction
+  body:
+  - p: Các liên kết phân rã và tiêu chí kiểm chứng thuộc bản dự thảo và cần được review trước khi phát hành.
+  - p: Phiên bản thiết kế đang xét là U-Boot v2024.01 cho nền tảng SOVRA. Tài liệu này mô tả yêu cầu, thiết kế và
+      cách kiểm chứng; không coi các test case là kết quả đã thực thi.
+- heading: Môi trường và bằng chứng
+  role: environment
+  body:
+  - table:
+      id: at_environment
+      caption: Môi trường kiểm thử
+      cols:
+      - Mã
+      - Môi trường
+      - Thành phần
+      widths:
+      - 2.0
+      - 4.5
+      - 10.0
+      rows:
+      - - A1
+        - Board mục tiêu
+        - Thiết bị hoàn chỉnh với firmware nền tảng, U-Boot image, boot artifact theo cấu hình nghiệm thu và UART
+          logger; kết quả quan sát end-to-end.
+  - p: 'Mã môi trường trong bảng được dùng ở trường Môi trường của từng test case. Test specification là bản dự
+      thảo: chỉ ghi PASS khi có kết quả thực tế, verdict, cấu hình, mã định danh thiết bị và raw log. Test phụ thuộc
+      phần cứng, profile chưa chốt hoặc RoT/CSU được giữ ở trạng thái BLOCKED cho tới khi đủ điều kiện.'
+- heading: Danh mục test case
+  role: test_cases
+  body:
+  - table:
+      id: at_id_catalog
+      caption: Danh mục test case AT
+      cols:
+      - Mã
+      - Tên test case
+      - Kiểm chứng
+      - Môi trường
+      - Trạng thái
+      widths:
+      - 2.9
+      - 6.6
+      - 3.2
+      - 1.5
+      - 2.3
+      rows:
+      - - UBOOT-AT-001
+        - Boot Linux từ QSPI Flash
+        - UBOOT-UR-001
+        - A1
+        - BLOCKED
+      - - UBOOT-AT-002
+        - Boot Linux từ eMMC
+        - UBOOT-UR-002
+        - A1
+        - BLOCKED
+      - - UBOOT-AT-003
+        - TFTP phục vụ phát triển
+        - UBOOT-UR-003
+        - A1
+        - BLOCKED
+      - - UBOOT-AT-004
+        - Cập nhật firmware
+        - UBOOT-UR-004
+        - A1
+        - BLOCKED
+      - - UBOOT-AT-005
+        - Thay đổi Environment
+        - UBOOT-UR-005
+        - A1
+        - BLOCKED
+      - - UBOOT-AT-006
+        - Bảo mật boot Linux
+        - UBOOT-UR-006
+        - A1
+        - BLOCKED
+      - - UBOOT-AT-007
+        - Xử lý lỗi và recovery
+        - UBOOT-UR-007
+        - A1
+        - BLOCKED
+- heading: Các trường hợp kiểm thử
+  role: test_cases
+  items:
+  - id: UBOOT-AT-001
+    title: Boot Linux từ QSPI Flash
+    objective: Chứng minh Linux khởi động từ FIT image đã ký trên PS QSPI sau cấp nguồn hoặc reset, chỉ sau khi
+      RoT xác thực toàn bộ file FIT; FIT bị sửa không được handoff.
+    verifies:
+    - UBOOT-UR-001
+    env: 'A1: Board mục tiêu'
+    precond: 'BLOCKED: Đường sản phẩm cần RoT client trong U-Boot và RoT-FW chấp nhận FIT cỡ thật (giới hạn image
+      64 KiB, window DDR); baseline raw QSPI không xác thực image nên không chứng minh được UBOOT-UR-001. Board,
+      nguồn, profile và artifact đã nhận dạng bằng hash; chuẩn bị vector hợp lệ và lỗi theo policy được duyệt.'
+    steps:
+    - Chọn QSPI ở profile secure boot; ghi SHA-256 của `linux.itb.signed` trên PS QSPI, hash RoT-FW (bản production)
+      và cấu hình U-Boot.
+    - Cấp nguồn và reset ba lần; trong UART log và trace mailbox xác nhận REPORT(3), VERIFY_IMAGE trả info 0, rồi
+      `bootm` và dấu mốc Linux; kiểm phiên bản Linux khớp Kernel trong FIT.
+    - Nạp bản FIT bị sửa một byte sau khi ký; cấp nguồn, xác nhận RoT trả lỗi, U-Boot in lỗi bảo mật, không tới
+      Linux và không rơi về `booti` raw.
+    - Chạy profile raw QSPI của baseline chỉ để ghi bằng chứng tham khảo; không dùng kết quả này để kết luận UBOOT-UR-001.
+    expected: Ba lần boot đều đi qua RoT PASS rồi `bootm` tới Linux từ đúng FIT đã ký; FIT bị sửa bị RoT từ chối
+      và không handoff. Đối chiếu với UBOOT-UR-001.
+    automation: MANUAL
+    evidence_required: Raw UART log, trạng thái boot/recovery, hash artifact, cấu hình, board ID và dấu mốc Linux
+      nếu có.
+    status: BLOCKED
+  - id: UBOOT-AT-002
+    title: Boot Linux từ eMMC
+    objective: Chứng minh Linux khởi động từ đúng artifact trên eMMC khi chọn nguồn eMMC; nếu driver hoặc layout
+      chưa có thì ghi BLOCKED.
+    verifies:
+    - UBOOT-UR-002
+    env: 'A1: Board mục tiêu'
+    precond: 'BLOCKED: Thiếu driver/profile, quyền, layout, RoT client hoặc recovery target đã chốt. Board, nguồn,
+      profile và artifact đã nhận dạng bằng hash; chuẩn bị vector hợp lệ và lỗi theo policy được duyệt.'
+    steps:
+    - Chọn eMMC, ghi controller/partition và hash artifact.
+    - Cấp nguồn và ghi log probe, đọc partition, Linux handoff.
+    - Ngắt eMMC hoặc dùng partition/image lỗi; xác nhận không boot sai nguồn.
+    expected: Linux từ đúng partition eMMC; lỗi probe/read/image dừng hoặc fallback đúng policy. Đối chiếu với UBOOT-UR-002.
+    automation: MANUAL
+    evidence_required: Raw UART log, trạng thái boot/recovery, hash artifact, cấu hình, board ID và dấu mốc Linux
+      nếu có.
+    status: BLOCKED
+  - id: UBOOT-AT-003
+    title: TFTP phục vụ phát triển
+    objective: Chứng minh người phát triển tải file từ TFTP vào RAM và đọc lại đúng hash, nhưng không thêm TFTP
+      vào boot policy sản phẩm.
+    verifies:
+    - UBOOT-UR-003
+    env: 'A1: Board mục tiêu'
+    precond: 'BLOCKED: Thiếu driver/profile, quyền, layout, RoT client hoặc recovery target đã chốt. Board, nguồn,
+      profile và artifact đã nhận dạng bằng hash; chuẩn bị vector hợp lệ và lỗi theo policy được duyệt.'
+    steps:
+    - Bật profile debug có quyền; xác định TFTP server, tên file, địa chỉ RAM và hash nguồn.
+    - Chạy tftpboot, đọc kích thước và hash vùng RAM đích.
+    - Tắt server hoặc dùng file sai; kiểm lỗi và không thay boot_targets sản phẩm.
+    expected: File RAM có đúng byte/hash; lỗi mạng/file không tạo handoff hoặc boot source sản phẩm. Đối chiếu với
+      UBOOT-UR-003.
+    automation: MANUAL
+    evidence_required: Raw UART log, trạng thái boot/recovery, hash artifact, cấu hình, board ID và dấu mốc Linux
+      nếu có.
+    status: BLOCKED
+  - id: UBOOT-AT-004
+    title: Cập nhật firmware
+    objective: Chứng minh firmware được cập nhật vào đúng vùng được phép, đọc lại đúng hash và bản cũ được giữ hoặc
+      recovery khi ghi lỗi.
+    verifies:
+    - UBOOT-UR-004
+    env: 'A1: Board mục tiêu'
+    precond: 'BLOCKED: Thiếu driver/profile, quyền, layout, RoT client hoặc recovery target đã chốt. Board, nguồn,
+      profile và artifact đã nhận dạng bằng hash; chuẩn bị vector hợp lệ và lỗi theo policy được duyệt.'
+    steps:
+    - Ghi layout active/inactive, hash bản đang chạy và quyền update.
+    - Cập nhật bản hợp lệ vào inactive, đọc lại hash rồi reset kiểm bản mới.
+    - Cố ý gây lỗi erase/write/readback và cắt nguồn trước commit; xác nhận bản cũ/recovery.
+    expected: Chỉ image readback đúng hash được chọn; lỗi giữ active cũ và nguyên nhân. Đối chiếu với UBOOT-UR-004.
+    automation: MANUAL
+    evidence_required: Raw UART log, trạng thái boot/recovery, hash artifact, cấu hình, board ID và dấu mốc Linux
+      nếu có.
+    status: BLOCKED
+  - id: UBOOT-AT-005
+    title: Thay đổi Environment
+    objective: Chứng minh người có quyền đọc, sửa và lưu Environment; thay đổi bị cấm và bản CRC sai không được
+      sử dụng.
+    verifies:
+    - UBOOT-UR-005
+    env: 'A1: Board mục tiêu'
+    precond: 'BLOCKED: Thiếu driver/profile, quyền, layout, RoT client hoặc recovery target đã chốt. Board, nguồn,
+      profile và artifact đã nhận dạng bằng hash; chuẩn bị vector hợp lệ và lỗi theo policy được duyệt.'
+    steps:
+    - Ghi quyền người dùng và allowlist biến, sao lưu Environment.
+    - Đọc, sửa, saveenv rồi reset và đọc lại biến được phép.
+    - Thử biến bị cấm và bản Environment CRC lỗi.
+    expected: Biến được phép tồn tại sau reset; thao tác trái quyền và CRC lỗi không có hiệu lực. Đối chiếu với
+      UBOOT-UR-005.
+    automation: MANUAL
+    evidence_required: Raw UART log, trạng thái boot/recovery, hash artifact, cấu hình, board ID và dấu mốc Linux
+      nếu có.
+    status: BLOCKED
+  - id: UBOOT-AT-006
+    title: Bảo mật boot Linux
+    objective: Chứng minh boot chỉ tiếp tục khi RoT trả PASS cho toàn bộ FIT và chữ ký FIT của U-Boot hợp lệ nếu
+      policy giữ; lỗi chữ ký, key hoặc rollback phải dừng.
+    verifies:
+    - UBOOT-UR-006
+    env: 'A1: Board mục tiêu'
+    precond: 'BLOCKED: Thiếu driver/profile, quyền, layout, RoT client hoặc recovery target đã chốt. Board, nguồn,
+      profile và artifact đã nhận dạng bằng hash; chuẩn bị vector hợp lệ và lỗi theo policy được duyệt.'
+    steps:
+    - Ghi RoT-FW production, lifecycle, key slot, monotonic_version trong OTP, manifest của FIT (image_type KERNEL,
+      load = entry = fit_addr) và policy chữ ký FIT của U-Boot.
+    - Chạy FIT hợp lệ; ghi REPORT(3), GET_VERSION, GET_BOOT_STATE, VERIFY_IMAGE và verdict trong trace mailbox.
+    - Lần lượt dùng FIT sửa payload, ký bằng key không tin cậy và monotonic_version dưới OTP; xác nhận RoT trả SIGNATURE,
+      UNTRUSTED_KEY hoặc ROLLBACK, U-Boot ghi ERR_CAT, info và không gọi `bootm` hay `booti`.
+    - 'Nếu policy giữ chữ ký FIT của U-Boot: dùng FIT RoT PASS nhưng chữ ký FIT sai; xác nhận `bootm` dừng trước
+      Starting kernel.'
+    expected: Chỉ FIT được RoT PASS (và chữ ký FIT của U-Boot nếu policy giữ) mới tới Linux; mọi negative vector
+      bị chặn, không fallback. Bằng chứng từ RoT-FW development không được tính. Đối chiếu với UBOOT-UR-006.
+    automation: MANUAL
+    evidence_required: Raw UART log, trạng thái boot/recovery, hash artifact, cấu hình, board ID và dấu mốc Linux
+      nếu có.
+    status: BLOCKED
+  - id: UBOOT-AT-007
+    title: Xử lý lỗi và recovery
+    objective: Chứng minh lỗi từng nguồn được báo riêng và sau khi hết nguồn hợp lệ hệ thống vào recovery được phê
+      duyệt.
+    verifies:
+    - UBOOT-UR-007
+    env: 'A1: Board mục tiêu'
+    precond: 'BLOCKED: Thiếu driver/profile, quyền, layout, RoT client hoặc recovery target đã chốt. Board, nguồn,
+      profile và artifact đã nhận dạng bằng hash; chuẩn bị vector hợp lệ và lỗi theo policy được duyệt.'
+    steps:
+    - Chốt allowlist source, thứ tự, retry budget và recovery target.
+    - Gây lỗi từng source và ghi source/cause theo đúng thứ tự.
+    - Sau nguồn cuối kiểm recovery target, không có dấu mốc Linux từ image lỗi.
+    expected: Mỗi source có nguyên nhân riêng; hết nguồn vào đúng recovery, không báo boot thành công. Đối chiếu
+      với UBOOT-UR-007.
+    automation: MANUAL
+    evidence_required: Raw UART log, trạng thái boot/recovery, hash artifact, cấu hình, board ID và dấu mốc Linux
+      nếu có.
+    status: BLOCKED
+- heading: Đối chiếu thiết kế và kiểm thử
+  role: allocation
+  body:
+  - allocation:
+      of: UR
+      by: AT
+      field: verifies
+      caption: Liên kết UR đến AT
+      cols:
+      - UBOOT-UR
+      - Tên
+      - UBOOT-AT
+      widths:
+      - 4.0
+      - 6.2
+      - 6.3
+      all: true
+- heading: Thuật ngữ và viết tắt
+  role: glossary
+  body:
+  - glossary: auto

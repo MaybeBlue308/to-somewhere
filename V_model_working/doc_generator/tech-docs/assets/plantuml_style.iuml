@@ -1,0 +1,101 @@
+' techdocs house style — applied to every PlantUML diagram via -config. Do not restyle per diagram.
+' Font: Roboto, a licensed Viettel brand font (Chỉ thị 7507/CT-CNVTQĐ); install it where diagrams are rendered.
+' Colours follow STD-FLOWCHART-01 v1.2 (2026-11-25): four light fills, bold block text in the matching dark tone,
+' black borders and arrows, arrow labels regular black. Blue #DAE8FC/#1F4E79 is the neutral block colour;
+' yellow #FFF2CC/#7F6000 is used for notes.
+skinparam dpi 200
+skinparam defaultFontName Roboto
+skinparam defaultFontSize 11
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam BackgroundColor white
+' Straight, right-angled connectors and room between boxes so arrows line up (owner's rule 2026-10-11)
+skinparam linetype ortho
+skinparam nodesep 70
+skinparam ranksep 80
+skinparam ArrowColor #000000
+skinparam ArrowFontColor #000000
+skinparam ArrowFontSize 10
+skinparam ArrowThickness 1.3
+skinparam TitleFontSize 13
+skinparam TitleFontStyle bold
+skinparam NoteBackgroundColor #FFF2CC
+skinparam NoteBorderColor #000000
+skinparam NoteFontColor #7F6000
+skinparam NoteFontSize 10
+skinparam sequence {
+  ParticipantBackgroundColor #DAE8FC
+  ParticipantBorderColor #000000
+  ParticipantFontColor #1F4E79
+  ParticipantFontStyle bold
+  ActorBorderColor #000000
+  LifeLineBorderColor #000000
+  LifeLineBackgroundColor #DAE8FC
+  GroupBorderColor #000000
+  GroupBackgroundColor #DAE8FC
+  GroupHeaderFontColor #1F4E79
+  GroupHeaderFontStyle bold
+  GroupFontColor #000000
+  BoxBorderColor #000000
+  BoxBackgroundColor #FFFFFF
+  DividerBackgroundColor #DAE8FC
+  DividerBorderColor #000000
+  DividerFontColor #1F4E79
+  DividerFontStyle bold
+}
+skinparam component {
+  BackgroundColor #DAE8FC
+  BorderColor #000000
+  FontColor #1F4E79
+  FontStyle bold
+}
+skinparam interface {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+}
+skinparam node {
+  BackgroundColor #DAE8FC
+  BorderColor #000000
+  FontColor #1F4E79
+  FontStyle bold
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #000000
+  FontStyle bold
+}
+skinparam rectangle {
+  BackgroundColor #DAE8FC
+  BorderColor #000000
+  FontColor #1F4E79
+  FontStyle bold
+}
+skinparam database {
+  BackgroundColor #DAE8FC
+  BorderColor #000000
+  FontColor #1F4E79
+  FontStyle bold
+}
+skinparam queue {
+  BackgroundColor #DAE8FC
+  BorderColor #000000
+  FontColor #1F4E79
+  FontStyle bold
+}
+skinparam state {
+  BackgroundColor #DAE8FC
+  BorderColor #000000
+  FontColor #1F4E79
+  FontStyle bold
+  StartColor #000000
+  EndColor #000000
+}
+skinparam activity {
+  BackgroundColor #DAE8FC
+  BorderColor #000000
+  FontColor #1F4E79
+  FontStyle bold
+  DiamondBackgroundColor #DAE8FC
+  DiamondBorderColor #000000
+  DiamondFontColor #1F4E79
+}

@@ -1,0 +1,17 @@
+{
+  "skill_name": "tech-docs",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Write an Integration Guide for the SoC team on how to use the NPU host driver of the generic NPU firmware: how to build, bring the NPU up, load a model blob, submit a job and wait for it, error codes and what to do about them, buffer/memory rules, and troubleshooting. Vietnamese prose, English technical terms. Source code is read-only in the repo; product SOVRA, stage EVT, subsystem NPU.",
+      "expected_output": "GUIDE built with the engine: lint 0 errors, check OK, sequence diagram (bring-up/load/submit/wait), memory map table, error-code tables, numbered procedures, troubleshooting; real identifiers from the code; previews reviewed.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "Chuyển tài liệu SAD cũ (YAML phẳng kiểu gen_docs, có heading tự đánh số, sơ đồ vẽ bằng ký tự, thuật ngữ dịch như 'xả', 'vô hiệu', 'hàng đợi') sang format chuẩn, giữ nguyên ID truy vết.",
+      "expected_output": "Same IDs and links; roles, captions, glossary/references sections added; text-art replaced by PlantUML figures; terms fixed by context; version bumped to Vx.y with history author; lint 0 errors.",
+      "files": []
+    }
+  ]
+}

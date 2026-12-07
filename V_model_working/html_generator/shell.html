@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light"><title>@@TITLE@@</title>
+<style>@@CSS@@
+.trace-card{margin-top:28px;border:1px solid #dfe6f0;border-radius:15px;background:white;padding:22px}
+.trace-toolbar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:13px 0}
+.trace-toolbar input,.trace-toolbar select{padding:9px 12px;border:1px solid #d8e1ee;border-radius:8px;background:white}
+.trace-toolbar input{min-width:230px;flex:1}
+.trace-table{width:100%;border-collapse:separate;border-spacing:0;font-size:12px}
+.trace-table th,.trace-table td{padding:10px;text-align:left;border-bottom:1px solid #e8edf5;vertical-align:top;overflow-wrap:anywhere;white-space:normal}
+.trace-cell-content{min-width:0}
+.trace-table th{background:#f3f7fc;color:#425775;position:sticky;top:0;z-index:1}
+.trace-table button,.trace-links button{border:0;background:#edf4ff;color:#27518e;border-radius:5px;padding:3px 6px;margin:2px;cursor:pointer;text-align:left}
+.trace-table button:hover,.trace-links button:hover{background:#d9e9ff}
+.trace-links{border:1px solid #e2e8f0;border-radius:10px;background:#f9fbfe;padding:12px 15px;margin:15px 0;color:#52647d}
+.trace-links b{color:#243a59}
+.trace-links p{margin:6px 0}
+.trace-status{font-size:11px;color:#8a5a37}
+.table-wrap{overflow:auto;max-height:650px}
+.v-section{margin:0 0 28px}
+.v-section h2{margin:0 0 6px;color:#19304f}
+.v-section p{margin:0 0 12px;color:#66788f}
+.v-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 0}
+.v-controls label{font-weight:700;color:#344b68}
+.v-controls select{min-width:260px;max-width:100%;padding:9px 12px;border:1px solid #d8e1ee;border-radius:8px;background:white}
+.v-controls button{border:1px solid #d7e0eb;background:white;color:#345276;border-radius:8px;padding:8px 12px}
+.v-coverage,.v-summary{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.v-coverage span,.v-summary span{font-size:12px;border-radius:7px;background:#edf4ff;color:#315789;padding:5px 9px}
+.v-coverage span.gap,.v-summary span.gap{background:#fff4e8;color:#94612e}
+.v-node{border:1px solid #dfe7f1;border-radius:10px;background:#fff;margin:8px 0;overflow:hidden}
+.v-node summary{display:flex;align-items:center;gap:9px;padding:11px 13px;cursor:pointer;list-style:none;min-width:0}
+.v-node summary::-webkit-details-marker{display:none}
+.v-node summary::before{content:'▸';color:#6684ad;font-size:15px}
+.v-node[open]>summary::before{content:'▾'}
+.v-node summary:hover{background:#f8fbff}
+.v-node summary strong{font-size:13px;color:#263b59;font-weight:650;flex:1 1 260px;min-width:0;overflow-wrap:anywhere;white-space:normal;line-height:1.45}
+.v-node summary small{font-size:11px;color:#73839a;white-space:normal;flex:0 1 auto}
+.v-badge{font-size:10px;font-weight:800;letter-spacing:.4px;color:#225b9d;background:#e4f0ff;border-radius:5px;padding:3px 5px;min-width:25px;text-align:center}
+.v-node[data-level="UR"]>.v-node-summary .v-badge{color:#15746c;background:#e3f5f2}
+.v-id{border:0;background:transparent;color:#235da5;font-weight:750;padding:2px;cursor:pointer;white-space:nowrap;flex:none}
+.v-id:hover{text-decoration:underline}
+.v-body{padding:0 13px 12px 34px}
+.v-source{color:#8494a9;font-size:11px;margin:2px 0 8px}
+.v-tests{background:#f5f8fc;border-radius:7px;padding:8px 10px;margin:7px 0;color:#56708f;font-size:12px}
+.v-tests b{color:#37526f}
+.v-tests button{border:0;background:#e4edfa;color:#285993;border-radius:5px;padding:3px 6px;margin:2px;cursor:pointer}
+.v-tests button:hover{background:#d5e5f9}
+.v-empty{color:#9a612d;font-size:12px;margin:7px 0}
+.v-children{border-left:2px solid #d8e5f5;padding-left:12px;margin-left:2px}
+.v-note{font-size:12px;color:#718399;margin-top:8px}
+.trace-links,.v-context,.search-hit,.doc-card,.toc-link,.code-link{overflow-wrap:anywhere}
+.trace-table{table-layout:fixed}
+.trace-table th:first-child,.trace-table td:first-child{width:35%}
+.trace-table th:nth-child(2),.trace-table td:nth-child(2){width:18%}
+.trace-table th:nth-child(3),.trace-table td:nth-child(3),.trace-table th:nth-child(4),.trace-table td:nth-child(4){width:23.5%}
+@media(max-width:700px){.trace-table,.trace-table tbody,.trace-table tr,.trace-table td{display:block;width:100%!important}.trace-table thead{display:none}.trace-table tr{border:1px solid #dfe6f0;border-radius:9px;background:white;margin:0 0 12px;padding:6px 10px}.trace-table td{display:grid;grid-template-columns:minmax(90px,34%) minmax(0,1fr);gap:8px;padding:7px 2px;border-bottom:1px solid #eef2f7}.trace-table td:last-child{border-bottom:0}.trace-table td::before{content:attr(data-label);font-weight:700;color:#425775}.trace-table td[colspan]::before{content:none}}
+@media(max-width:700px){.v-node summary{flex-wrap:wrap}.v-node summary small{white-space:normal}.v-body{padding-left:15px}.v-controls select{min-width:0;flex:1}}
+</style>
+</head>
+<body><div class="app"><div id="sidebarOverlay" class="overlay"></div>
+<aside id="sidebar" class="side"><div class="side-brand"><div class="brand-row"><div class="brand-icon">S</div><div><div class="brand-name">@@BRAND@@ · V-MODEL</div><div class="brand-sub">Document Library</div></div></div></div><nav class="side-home" id="navLinks"></nav><div class="side-foot">Thư viện PDF tự chứa<br>Đọc offline</div></aside>
+<div class="main"><header class="topbar"><button class="menu-toggle" id="menuToggle" aria-label="Mở menu">☰</button><div id="crumb" class="crumb"><strong>Tổng quan</strong></div><div class="top-actions"><div class="searchbox"><span class="searchmark">⌕</span><input id="searchInput" placeholder="Tìm nội dung, mã yêu cầu, test case…" autocomplete="off" aria-label="Tìm kiếm tài liệu"><div id="searchResults" class="searchresults"></div></div><span class="kbd">Ctrl K</span></div></header>
+<main class="content"><section id="overview"><div class="hero"><div class="eyebrow">SOFTWARE / @@BRAND@@ / V-MODEL</div><h1>Thư viện Test &amp; Spec</h1><p>Đọc PDF gốc, tìm mã yêu cầu và test case, theo các liên kết trace được ghi rõ trong tài liệu.</p><div class="kpis"><div class="kpi"><b id="docTotal">0</b><span>Tài liệu</span></div><div class="kpi"><b id="pageTotal">0</b><span>Trang</span></div><div class="kpi"><b id="codeTotal">0</b><span>ID định nghĩa</span></div><div class="kpi"><b id="relationTotal">0</b><span>Liên kết trace</span></div></div></div>
+<div class="trace-card v-section" id="vSection"><h2>Cây phân rã V-model</h2><p>Chọn một User Requirement để đi theo các liên kết trực tiếp: User Requirement → System Requirement → Software Spec → Software Detail Design. Test nằm cạnh cấp mà nó kiểm chứng: AT ↔ UR, ST ↔ SR, IT ↔ SWS, UT ↔ SDD.</p><div id="vCoverage" class="v-coverage"></div><div class="v-controls"><label for="vRootSelect">User Requirement</label><select id="vRootSelect" aria-label="Chọn User Requirement"></select><button id="vExpandBtn" type="button">Mở toàn bộ</button><button id="vCollapseBtn" type="button">Thu gọn</button></div><div id="vSummary" class="v-summary"></div><div id="vTree"></div><p class="v-note">Các số đếm là số liên kết trích từ PDF, chưa đánh giá nội dung test hoặc kết quả thực thi. Một mục thiết kế có thể xuất hiện dưới nhiều yêu cầu cha.</p></div>
+<div class="groups"><div class="category test"><div class="category-head"><div class="category-symbol">✓</div><div><h2>Test</h2><p id="testCount"></p></div></div><div id="testCards"></div></div><div class="category spec"><div class="category-head"><div class="category-symbol">≡</div><div><h2>Spec</h2><p id="specCount"></p></div></div><div id="specCards"></div></div></div>
+<div class="trace-card" id="traceSection"><h2>Tra cứu trace</h2><p>Liên kết chỉ lấy từ các nhãn quan hệ trong PDF. “Chưa tìm thấy” là ID đích thiếu trong hai thư mục đầu vào; đây không phải kết quả test.</p><p><a class="btn primary" id="xlsxDownload" download="@@XLSX_NAME@@" href="data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,@@XLSX_DATA@@">↧ Mở bảng Excel Traceability</a></p><div class="trace-toolbar"><input id="traceFilter" placeholder="Lọc ID hoặc tên…" aria-label="Lọc trace"><select id="traceGroup"><option value="all">Tất cả</option><option value="spec">Spec</option><option value="test">Test</option></select><span id="traceCount"></span></div><div class="table-wrap"><table class="trace-table"><thead><tr><th>ID nguồn</th><th>Tài liệu / trang</th><th>Liên kết đến</th><th>Được tham chiếu bởi</th></tr></thead><tbody id="traceRows"></tbody></table></div></div>
+<div class="notice">Nội dung và ảnh trang được lấy từ PDF đầu vào. Các liên kết trace là tham chiếu tài liệu, không biểu thị test đã chạy hay đạt.</div></section>
+<section id="docview" class="hide"><div class="doc-header"><div><button id="homeLink" class="btn" style="margin-bottom:13px">← Tổng quan</button><div class="eyebrow" id="docGroup"></div><h1 id="docTitle"></h1><p id="docSubtitle"></p></div><div class="doc-buttons"><button class="btn primary" id="downloadBtn">↓ Tải PDF gốc</button><button class="btn" id="printBtn">⎙ In tài liệu</button></div></div><div class="meta" id="docMeta"></div><div class="view-shell"><aside class="toc-panel"><div class="toc-title">Mục lục tài liệu</div><div id="tocLinks"></div><div class="toc-divider"></div><div class="toc-title">Mã yêu cầu / test case</div><div class="code-list" id="codeLinks"></div></aside><div class="reading"><div id="traceLinks" class="trace-links hide"></div><div class="reader-toolbar"><div class="tabs"><button data-mode="image" class="tab selected">Trang gốc</button><button data-mode="text" class="tab">Văn bản</button><button data-mode="pdf" class="tab">PDF tương tác</button></div><div class="read-actions"><span><span id="pageCounterTotal">0</span> trang</span><select id="pageSelect" class="page-select" aria-label="Chọn trang"></select></div></div><div id="pagesView" class="pages-view"></div><div id="textView" class="pages-view hide"></div><div id="nativeView" class="hide"><p class="inline-tip">PDF gốc có thể tìm bằng Ctrl+F, thu phóng và in bằng trình duyệt.</p><div class="pdf-panel"><iframe id="pdfFrame" title="Tài liệu PDF gốc"></iframe></div></div></div></div></section></main>
+<footer class="footer">@@BRAND@@ V-Model · Thư viện đọc và truy vết tài liệu PDF</footer></div></div>
+<script type="application/json" id="source-payload">@@PAYLOAD@@</script>
+<script type="application/json" id="source-meta">@@META@@</script>
+<script type="application/json" id="source-relations">@@RELATIONS@@</script>
+<script>@@SCRIPT@@</script>
+<script>@@TREE_SCRIPT@@</script></body></html>

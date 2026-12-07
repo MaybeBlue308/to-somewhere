@@ -1,0 +1,58 @@
+digraph DdrLayout {
+  // Bản đồ DDR logic của đường raw QSPI. Địa chỉ cao ở trên. Kích thước mẫu lấy từ PDF đầu vào.
+  graph [pad=0.1, bgcolor=white];
+  node [shape=plain, color="#000000"];
+  map [label=<
+<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" color="#000000">
+  <TR>
+    <TD bgcolor="#DAE8FC" WIDTH="80"><font color="#1F4E79"><b>Địa chỉ</b></font></TD>
+    <TD bgcolor="#DAE8FC" WIDTH="165"><font color="#1F4E79"><b>Vùng</b></font></TD>
+    <TD bgcolor="#DAE8FC" WIDTH="195"><font color="#1F4E79"><b>Kích thước và ghi chú</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#FFF2CC" ALIGN="LEFT" BALIGN="LEFT"><font color="#7F6000"><b>đỉnh DDR</b></font></TD>
+    <TD bgcolor="#FFF2CC" ALIGN="LEFT" BALIGN="LEFT"><font color="#7F6000"><b>Giới hạn DDR<BR/>phải chốt</b></font></TD>
+    <TD bgcolor="#FFF2CC" ALIGN="LEFT" BALIGN="LEFT"><font color="#7F6000"><b>Device Tree: 2 GiB, đỉnh 0x100000000<BR/>PDF đầu vào: 256 MB, đỉnh 0x90000000</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#FFF2CC" ALIGN="LEFT" BALIGN="LEFT"><font color="#7F6000"><b>...</b></font></TD>
+    <TD bgcolor="#FFF2CC" ALIGN="LEFT" BALIGN="LEFT"><font color="#7F6000"><b>U-Boot relocate,<BR/>malloc, stack</b></font></TD>
+    <TD bgcolor="#FFF2CC" ALIGN="LEFT" BALIGN="LEFT"><font color="#7F6000"><b>cấp phát runtime từ đỉnh DDR<BR/>malloc 8 MiB; xem bdinfo</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>0x88000000</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>loadaddr mặc định</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>CONFIG_SYS_LOAD_ADDR<BR/>dùng cho lệnh nạp thủ công</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#D5E8D4" ALIGN="LEFT" BALIGN="LEFT"><font color="#1E5631"><b>0x84000000</b></font></TD>
+    <TD bgcolor="#D5E8D4" ALIGN="LEFT" BALIGN="LEFT"><font color="#1E5631"><b>initramfs<BR/>ramdisk_addr_r</b></font></TD>
+    <TD bgcolor="#D5E8D4" ALIGN="LEFT" BALIGN="LEFT"><font color="#1E5631"><b>mẫu 21,69 MiB<BR/>kết thúc 0x855AF6E2</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#D5E8D4" ALIGN="LEFT" BALIGN="LEFT"><font color="#1E5631"><b>0x82000000</b></font></TD>
+    <TD bgcolor="#D5E8D4" ALIGN="LEFT" BALIGN="LEFT"><font color="#1E5631"><b>DTB<BR/>fdt_addr_r</b></font></TD>
+    <TD bgcolor="#D5E8D4" ALIGN="LEFT" BALIGN="LEFT"><font color="#1E5631"><b>mẫu 4,46 KiB<BR/>có thể expand khi chuẩn bị boot</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#D5E8D4" ALIGN="LEFT" BALIGN="LEFT"><font color="#1E5631"><b>0x81000000</b></font></TD>
+    <TD bgcolor="#D5E8D4" ALIGN="LEFT" BALIGN="LEFT"><font color="#1E5631"><b>Linux Image<BR/>kernel_addr_r</b></font></TD>
+    <TD bgcolor="#D5E8D4" ALIGN="LEFT" BALIGN="LEFT"><font color="#1E5631"><b>mẫu 14,73 MiB, kết thúc 0x81EB9C00<BR/>còn 1,27 MiB tới DTB</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>0x80200000</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>U-Boot<BR/>u-boot.bin, control DTB</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>entry từ OpenSBI<BR/>relocate lên đỉnh DDR sau init</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>0x80100000</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>pre-console buffer</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>4 KiB theo PDF đầu vào</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>0x80000000</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>OpenSBI<BR/>fw_jump.bin</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>đáy DDR; firmware nền tảng, M-mode</b></font></TD>
+  </TR>
+</TABLE>>];
+}

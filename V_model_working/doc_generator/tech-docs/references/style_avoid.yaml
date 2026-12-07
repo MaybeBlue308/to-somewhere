@@ -1,0 +1,113 @@
+# Word-by-word translations (calques) that make Vietnamese technical prose read like machine output.
+# Each entry: avoid (phrases matched as whole words, case-insensitive, outside `code`), use (what to write
+# instead), level (error blocks the build; warning for phrases that can be right in another context).
+# Found in owner reviews of real documents (2026-10-13); add new ones here, not ad hoc in a project.
+- avoid: ["hỏi vòng", "hỏi vòng chặt", "hỏi vòng thưa"]
+  use: "polling (polling liên tục, polling có nghỉ giữa các lần đọc)"
+  level: error
+- avoid: ["có trần", "quá trần", "trần chờ", "trần thời gian", "đúng trần"]
+  use: "timeout (chờ có timeout, quá timeout), hoặc «giới hạn thời gian»"
+  level: error
+- avoid: ["ca lỗi", "ca tiêu biểu"]
+  use: "trường hợp lỗi, trường hợp tiêu biểu"
+  level: error
+- avoid: ["đỗ trong"]
+  use: "đang chờ trong (ví dụ «hai hart đang chờ trong boot ROM»)"
+  level: error
+- avoid: ["vắt qua"]
+  use: "trải qua hai cửa sổ, vượt qua biên"
+  level: error
+- avoid: ["tiêm lỗi", "tiêm trap"]
+  use: "cố ý gây lỗi, cố ý gây trap"
+  level: error
+- avoid: ["bit chưa nối", "chưa nối", "không nối"]
+  use: "không có tác dụng phần cứng"
+  level: warning
+- avoid: ["giữ chỗ"]
+  use: "để sẵn chỗ, chưa hiện thực"
+  level: error
+- avoid: ["nhả chạy"]
+  use: "nhả reset"
+  level: error
+- avoid: ["đường lỗi"]
+  use: "nhánh xử lý lỗi"
+  level: error
+- avoid: ["kẹt chờ"]
+  use: "bị treo khi chờ"
+  level: error
+- avoid: ["báo hiệu dồn"]
+  use: "doorbell dồn lại"
+  level: error
+- avoid: ["hart phụ"]
+  use: "hart 1, hart còn lại"
+  level: error
+- avoid: ["chấm mọi", "chấm từng", "chấm cả", "chấm từng job"]
+  use: "so với golden"
+  level: error
+- avoid: ["dựng lại FW", "dựng lại hay"]
+  use: "build lại"
+  level: error
+- avoid: ["điều kiện dương"]
+  use: "chỉ coi là thành công khi trạng thái là OK"
+  level: error
+- avoid: ["bộ đếm trượt"]
+  use: "số lần không tìm thấy mục khớp (miss)"
+  level: error
+- avoid: ["lỗ đệm"]
+  use: "padding"
+  level: error
+- avoid: ["heartbeat đứng yên"]
+  use: "heartbeat không tăng, heartbeat ngừng tăng"
+  level: warning
+- avoid: ["dẫn ra"]
+  use: "nối ra"
+  level: warning
+- avoid: ["trần"]
+  use: "timeout, hoặc «giới hạn trên» khi không phải thời gian chờ"
+  level: warning
+# Owner review 2026-10-15 (SRS V0.3): "máy móc quá", write it the way an engineer says it.
+- avoid: ["máy trạng thái"]
+  use: "state machine, hoặc «các trạng thái của FW»"
+  level: error
+- avoid: ["trạng thái sống"]
+  use: "tình trạng hoạt động (liveness)"
+  level: error
+- avoid: ["trạng thái sạch"]
+  use: "trạng thái sẵn sàng, không còn model nào"
+  level: error
+- avoid: ["gõ doorbell"]
+  use: "ghi doorbell"
+  level: error
+- avoid: ["doorbell dồn"]
+  use: "nhiều lệnh đến cùng lúc"
+  level: error
+- avoid: ["đường signal", "trên đường signal"]
+  use: "khi signal fence"
+  level: error
+- avoid: ["không quay vòng", "chờ quay vòng"]
+  use: "không busy-wait"
+  level: error
+- avoid: ["dò được tính năng", "dò tính năng"]
+  use: "hỏi được driver hỗ trợ tính năng nào"
+  level: error
+- avoid: ["căn tự nhiên"]
+  use: "mỗi trường căn theo kích thước của nó"
+  level: error
+- avoid: ["kích phục hồi"]
+  use: "kích hoạt phục hồi"
+  level: error
+- avoid: ["blob tại chỗ", "dùng tại chỗ"]
+  use: "dùng trực tiếp, không sao chép"
+  level: error
+- avoid: ["góc nhìn của NPU", "góc nhìn của host"]
+  use: "địa chỉ phía NPU, địa chỉ phía host"
+  level: error
+- avoid: ["bọc UAPI", "bọc ioctl"]
+  use: "đóng gói các ioctl thành API"
+  level: error
+- avoid: ["gắn vào FW"]
+  use: "kết nối với FW đang chạy (attach)"
+  level: error
+- avoid: ["năng lực phần cứng"]
+  use: "cấu hình phần cứng"
+  level: warning

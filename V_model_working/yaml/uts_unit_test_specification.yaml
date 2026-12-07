@@ -1,0 +1,1363 @@
+doc_type: UTS
+doc_name: Unit-Test-Specification
+title: ĐẶC TẢ KIỂM THỬ ĐƠN VỊ U-BOOT
+version: V0.1
+status: Draft
+date: '2026-11-26'
+item_fields:
+- - objective
+  - Mục tiêu
+- - verifies
+  - Kiểm chứng
+- - env
+  - Môi trường
+- - precond
+  - Điều kiện trước
+- - steps
+  - Các bước
+- - expected
+  - Kết quả mong đợi
+- - automation
+  - Cách chạy
+- - evidence_required
+  - Bằng chứng cần thu
+approvals:
+  prepared:
+    name: Nguyễn Đăng Khoa
+    date: '2026-11-26'
+  reviewed:
+    name: ''
+    date: ''
+  approved:
+    name: ''
+    date: ''
+history:
+- version: V0.1
+  date: '2026-11-26'
+  author: Nguyễn Đăng Khoa
+  change: Tạo mới tài liệu thiết kế U-boot theo chuẩn V-model
+sections:
+- heading: Giới thiệu
+  role: introduction
+  body:
+  - p: Các liên kết phân rã và tiêu chí kiểm chứng thuộc bản dự thảo và cần được review trước khi phát hành.
+  - p: Phiên bản thiết kế đang xét là U-Boot v2024.01 cho nền tảng SOVRA. Tài liệu này mô tả yêu cầu, thiết kế và
+      cách kiểm chứng; không coi các test case là kết quả đã thực thi.
+- heading: Môi trường và bằng chứng
+  role: environment
+  body:
+  - table:
+      id: ut_environment
+      caption: Môi trường kiểm thử
+      cols:
+      - Mã
+      - Môi trường
+      - Thành phần
+      widths:
+      - 2.0
+      - 4.5
+      - 10.0
+      rows:
+      - - U1
+        - Host harness mock và stub
+        - Hàm hoặc logic script được tách khỏi U-Boot và chạy trên host bằng C hoặc Python với mock, stub và fixture;
+          CI chạy bằng `make ut`.
+      - - U2
+        - Source contract
+        - Đọc source, config và Device Tree của checkout U-Boot bằng Python, không build; hiện thực trong `tests/unit`.
+      - - U3
+        - Artifact build
+        - Build tạm để kiểm symbol, map và kích thước; không coi là bằng chứng board boot.
+  - p: 'Mã môi trường trong bảng được dùng ở trường Môi trường của từng test case. Test specification là bản dự
+      thảo: chỉ ghi PASS khi có kết quả thực tế, verdict, cấu hình, mã định danh thiết bị và raw log. Test phụ thuộc
+      phần cứng, profile chưa chốt hoặc RoT/CSU được giữ ở trạng thái BLOCKED cho tới khi đủ điều kiện.'
+- heading: Danh mục test case
+  role: test_cases
+  body:
+  - table:
+      id: ut_id_catalog
+      caption: Danh mục test case UT
+      cols:
+      - Mã
+      - Tên test case
+      - Kiểm chứng
+      - Môi trường
+      - Trạng thái
+      widths:
+      - 2.9
+      - 6.6
+      - 3.2
+      - 1.5
+      - 2.3
+      rows:
+      - - UBOOT-UT-BOOT-001
+        - Kiểm tra logic kiểm tra a0 và a1 nhận từ OpenSBI trước khi dùng FDT
+        - UBOOT-SDD-BOOT-001
+        - U1
+        - NOT RUN
+      - - UBOOT-UT-BOOT-002
+        - Kiểm tra cấu hình boot menu chỉ chọn các nguồn được baseline cho phép
+        - UBOOT-SDD-BOOT-002
+        - U2
+        - AUTOMATED_HOST
+      - - UBOOT-UT-BOOT-003
+        - Kiểm tra hợp đồng source và cấu hình của nhánh raw QSPI trước Linux handoff
+        - UBOOT-SDD-BOOT-003
+        - U2
+        - AUTOMATED_HOST
+      - - UBOOT-UT-BOOT-004
+        - Kiểm tra logic chọn partition eMMC và đọc boot image sau khi hợp đồng module được chốt
+        - UBOOT-SDD-BOOT-004
+        - U1
+        - BLOCKED
+      - - UBOOT-UT-BOOT-005
+        - Kiểm tra logic xử lý tham số network load chỉ trong chế độ debug
+        - UBOOT-SDD-BOOT-005
+        - U1
+        - BLOCKED
+      - - UBOOT-UT-BOOT-006
+        - Kiểm tra phép tính khoảng đích Kernel, DTB và initramfs trước khi copy
+        - UBOOT-SDD-BOOT-006
+        - U1
+        - NOT RUN
+      - - UBOOT-UT-BOOT-007
+        - Kiểm tra tham số handoff raw Image truyền cho booti theo hợp đồng DDR
+        - UBOOT-SDD-BOOT-007
+        - U1
+        - NOT RUN
+      - - UBOOT-UT-BOOT-008
+        - Kiểm tra kiểm tra magic raw Image tại cộng 0x38 và lựa chọn booti thay vì bootm
+        - UBOOT-SDD-BOOT-008
+        - U1
+        - NOT RUN
+      - - UBOOT-UT-ENV-001
+        - Kiểm tra hàm đọc biến Environment boot source theo allowlist baseline
+        - UBOOT-SDD-ENV-001
+        - U1
+        - NOT RUN
+      - - UBOOT-UT-ENV-002
+        - Kiểm tra cấu hình và logic source của redundant Environment trên external SPI NOR
+        - UBOOT-SDD-ENV-002
+        - U2
+        - AUTOMATED_HOST
+      - - UBOOT-UT-ENV-003
+        - Kiểm tra logic chọn bản Environment hợp lệ theo CRC và cờ trạng thái
+        - UBOOT-SDD-ENV-003
+        - U1
+        - NOT RUN
+      - - UBOOT-UT-ENV-004
+        - Kiểm tra giới hạn cập nhật biến Environment theo danh sách và quyền chế độ
+        - UBOOT-SDD-ENV-004
+        - U1
+        - NOT RUN
+      - - UBOOT-UT-ENV-005
+        - Kiểm logic updater và readback
+        - UBOOT-SDD-ENV-005
+        - U1
+        - BLOCKED
+      - - UBOOT-UT-DRV-001
+        - Kiểm tra hợp đồng cấu hình UART console của board baseline
+        - UBOOT-SDD-DRV-001
+        - U2
+        - AUTOMATED_HOST
+      - - UBOOT-UT-DRV-002
+        - Kiểm tra hợp đồng cấu hình hai SPI controller và SPI-NOR driver của baseline
+        - UBOOT-SDD-DRV-002
+        - U2
+        - AUTOMATED_HOST
+      - - UBOOT-UT-DRV-003
+        - Kiểm tra khởi tạo eMMC controller, đọc block và truy cập partition
+        - UBOOT-SDD-DRV-003
+        - U1
+        - BLOCKED
+      - - UBOOT-UT-DRV-004
+        - Kiểm tra network debug loader khởi tạo MAC, PHY và trả trạng thái link
+        - UBOOT-SDD-DRV-004
+        - U1
+        - BLOCKED
+      - - UBOOT-UT-DRV-005
+        - Kiểm tra I2C đọc MAC address từ EEPROM bằng stub bus và slave
+        - UBOOT-SDD-DRV-005
+        - U1
+        - BLOCKED
+      - - UBOOT-UT-DRV-006
+        - Xác nhận network debug loader không được gọi như boot source sản phẩm
+        - UBOOT-SDD-DRV-004
+        - U2
+        - NOT RUN
+      - - UBOOT-UT-MEM-001
+        - Kiểm tra các địa chỉ đích runtime nằm trong DDR và có thứ tự hợp lệ
+        - UBOOT-SDD-MEM-001
+        - U2
+        - AUTOMATED_HOST
+      - - UBOOT-UT-MEM-002
+        - Kiểm tra PS QSPI artifact layout tách biệt external SPI-NOR Environment layout
+        - UBOOT-SDD-MEM-002
+        - U2
+        - AUTOMATED_HOST
+      - - UBOOT-UT-MEM-003
+        - Kiểm tra phép kiểm alignment, kích thước khác 0, overflow, phạm vi và chồng lấn
+        - UBOOT-SDD-MEM-003
+        - U1
+        - NOT RUN
+      - - UBOOT-UT-IMG-001
+        - Kiểm tra parser FIT từ chối header, bounds, node và property không hợp lệ
+        - UBOOT-SDD-IMG-001
+        - U1
+        - BLOCKED
+      - - UBOOT-UT-IMG-002
+        - Kiểm tra selector FIT chỉ chọn configuration được profile cho phép
+        - UBOOT-SDD-IMG-002
+        - U1
+        - BLOCKED
+      - - UBOOT-UT-SEC-001
+        - Tiền kiểm RoT header và buffer
+        - UBOOT-SDD-SEC-001
+        - U1
+        - BLOCKED
+      - - UBOOT-UT-SEC-002
+        - Register map RoT mailbox
+        - UBOOT-SDD-SEC-002
+        - U1
+        - BLOCKED
+      - - UBOOT-UT-SEC-003
+        - Trình tự submit
+        - UBOOT-SDD-SEC-003
+        - U1
+        - BLOCKED
+      - - UBOOT-UT-SEC-004
+        - Mã hóa VERIFY_IMAGE
+        - UBOOT-SDD-SEC-004
+        - U1
+        - BLOCKED
+      - - UBOOT-UT-SEC-005
+        - Đọc response và ACK
+        - UBOOT-SDD-SEC-005
+        - U1
+        - BLOCKED
+      - - UBOOT-UT-SEC-006
+        - Polling completion
+        - UBOOT-SDD-SEC-006
+        - U1
+        - BLOCKED
+      - - UBOOT-UT-SEC-007
+        - Timeout và tranh chấp abort
+        - UBOOT-SDD-SEC-007
+        - U1
+        - BLOCKED
+      - - UBOOT-UT-SEC-008
+        - Cache và DMA visibility
+        - UBOOT-SDD-SEC-008
+        - U1
+        - BLOCKED
+      - - UBOOT-UT-SEC-009
+        - Verdict cùng giao dịch
+        - UBOOT-SDD-SEC-009
+        - U1
+        - BLOCKED
+      - - UBOOT-UT-SEC-010
+        - Dừng sau lỗi bảo mật
+        - UBOOT-SDD-SEC-010
+        - U1
+        - BLOCKED
+      - - UBOOT-UT-SEC-011
+        - Thứ tự report, version và boot state
+        - UBOOT-SDD-SEC-011
+        - U1
+        - BLOCKED
+      - - UBOOT-UT-SEC-012
+        - Mã hóa report stage
+        - UBOOT-SDD-SEC-011
+        - U1
+        - BLOCKED
+      - - UBOOT-UT-SEC-013
+        - Response report stage
+        - UBOOT-SDD-SEC-011
+        - U1
+        - BLOCKED
+      - - UBOOT-UT-SEC-014
+        - Timeout report stage
+        - UBOOT-SDD-SEC-011
+        - U1
+        - BLOCKED
+      - - UBOOT-UT-SEC-015
+        - Không fallback sau lỗi report và verify
+        - UBOOT-SDD-SEC-011
+        - U1
+        - BLOCKED
+      - - UBOOT-UT-ERR-001
+        - Kiểm tra chuẩn hoá lỗi probe và đọc boot source kèm source và operation
+        - UBOOT-SDD-ERR-001
+        - U1
+        - NOT RUN
+      - - UBOOT-UT-ERR-002
+        - Kiểm tra phân loại lỗi image gồm magic, parse, size, range, overlap, hash và chữ ký
+        - UBOOT-SDD-ERR-002
+        - U1
+        - NOT RUN
+      - - UBOOT-UT-ERR-003
+        - Kiểm tra source path ghi lý do lỗi ổn định trước khi in console
+        - UBOOT-SDD-ERR-003
+        - U2
+        - AUTOMATED_HOST
+      - - UBOOT-UT-ERR-004
+        - Kiểm tra nhánh raw QSPI fail-closed khi điều kiện bắt buộc không đạt
+        - UBOOT-SDD-ERR-004
+        - U2
+        - AUTOMATED_HOST
+      - - UBOOT-UT-ERR-006
+        - Kiểm logic recovery khi hết nguồn
+        - UBOOT-SDD-ERR-005
+        - U1
+        - BLOCKED
+      - - UBOOT-UT-ERR-005
+        - Kiểm tra nhánh dừng boot khi gặp lỗi bảo mật hoặc lỗi không thể phục hồi
+        - UBOOT-SDD-ERR-005
+        - U1
+        - NOT RUN
+- heading: Các trường hợp kiểm thử
+  role: test_cases
+  body:
+  - p: Mỗi test case ghi mục tiêu, mục được kiểm chứng, mã môi trường, điều kiện trước kèm trạng thái, các bước
+      có lệnh và giá trị cụ thể, kết quả mong đợi quan sát được, cách chạy và bằng chứng phải thu. Test BLOCKED
+      ghi rõ điều kiện còn thiếu; không test nào được ghi kết quả trong tài liệu này.
+- heading: Nhóm testcase quá trình khởi động
+  level: 2
+  role: test_cases
+  items:
+  - id: UBOOT-UT-BOOT-001
+    title: Kiểm tra logic kiểm tra a0 và a1 nhận từ OpenSBI trước khi dùng FDT
+    objective: 'Kiểm tra hàm xử lý thông tin handoff của UBOOT-SDD-BOOT-001: lưu hart ID từ a0, con trỏ FDT từ a1,
+      từ chối FDT không hợp lệ trước khi dereference và trước khi khởi tạo console, Environment, driver.'
+    verifies:
+    - UBOOT-SDD-BOOT-001
+    env: 'U1: Host harness mock và stub'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Harness Python mô phỏng logic startup theo UBOOT-SDD-BOOT-001 vì
+      symbol trong arch/riscv còn TBD. Fixture: FDT mẫu hợp lệ (magic 0xd00dfeed, totalsize 4567 byte như DTB mẫu),
+      FDT có magic sai, FDT có totalsize vượt vùng DDR, con trỏ a1 bằng 0 và a1 lẻ (không căn 8 byte). Giá trị hart
+      ID hợp lệ là 0 hoặc 1 theo Device Tree hai hart. Ngưỡng totalsize tối đa cho FDT runtime còn TBD_PRODUCT.'
+    steps:
+    - Gọi hàm kiểm tra handoff (symbol TBD) với a0 bằng 0, a1 trỏ tới FDT mẫu hợp lệ tại 0x82000000; ghi giá trị
+      hart ID và con trỏ FDT được lưu.
+    - Lặp lại với a0 bằng 1 và xác nhận hart ID được lưu đúng, không bị ép về 0.
+    - Gọi với a1 bằng 0; xác nhận hàm trả mã lỗi và không có thao tác đọc nào tại địa chỉ 0 trong stub bộ nhớ.
+    - Gọi với a1 trỏ tới buffer có magic 0x00000000; xác nhận hàm trả lỗi FDT không hợp lệ trước khi gọi bất kỳ
+      hàm khởi tạo console hay Environment nào (đếm lời gọi stub).
+    - Gọi với a0 bằng 7 (ngoài tập hart của Device Tree); xác nhận hàm trả lỗi hart ID ngoài miền và không tiếp
+      tục.
+    - Gọi với a1 lẻ (0x82000001); xác nhận hàm từ chối vì sai alignment.
+    expected: 'Vector hợp lệ: hart ID bằng a0, con trỏ FDT bằng a1, thứ tự gọi stub là console rồi Environment rồi
+      driver. a1 bằng 0, magic sai, hart ID ngoài miền hoặc a1 sai alignment: hàm trả mã lỗi khác 0, đếm lời gọi
+      stub khởi tạo bằng 0, không có truy cập bộ nhớ ngoài buffer fixture. Đối chiếu với UBOOT-SDD-BOOT-001.'
+    automation: 'MANUAL / NOT RUN: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit từ `make ut`, log harness ghi từng vector và mã trả về, hash fixture FDT, commit U-Boot
+      và commit harness. JUnit chỉ được yêu cầu sau khi có test body và runner thực thi case này.
+    status: NOT RUN
+  - id: UBOOT-UT-BOOT-002
+    title: Kiểm tra cấu hình boot menu chỉ chọn các nguồn được baseline cho phép
+    objective: 'Kiểm tra hàm lựa chọn boot source dựa trên boot policy và Environment. Phạm vi tự động hóa host:
+      Kiểm tra cấu hình boot menu chỉ chọn các nguồn được baseline cho phép.'
+    verifies:
+    - UBOOT-SDD-BOOT-002
+    env: 'U2: Source contract; Python host harness, checkout U-Boot chỉ đọc.'
+    precond: 'AUTOMATED_HOST: đặt UBOOT_SOURCE_ROOT tới đúng checkout U-Boot; ghi commit và dirty state. PASS không
+      thay thế build, board runtime, flash persistence hoặc Linux boot evidence.'
+    status: AUTOMATED_HOST
+    steps:
+    - Đọc board Environment, board header và autoboot source từ checkout U-Boot được chỉ định.
+    - Xác nhận QSPI gọi `boot_qspi`, eMMC trả unavailable/false và console là lựa chọn phát triển.
+    - Xác nhận autoboot lấy `bootcmd` từ Environment thay vì hard-code nguồn ngoài policy.
+    expected: Cấu hình mặc định chỉ chọn QSPI; eMMC menu trả false. Test tĩnh này không chứng minh bootcmd/boot_targets
+      bị từ chối khi người dùng sửa, nên không dùng làm PASS cho runtime allowlist. Đối chiếu với UBOOT-SDD-BOOT-002.
+    automation: tests/run_unit_tests.py; CI chạy qua make ut
+    evidence_required: JUnit XML và JSON summary từ `python3 tests/run_unit_tests.py`; source root, commit, dirty
+      state, thời gian chạy và assertion failure nếu có.
+  - id: UBOOT-UT-BOOT-003
+    title: Kiểm tra hợp đồng source và cấu hình của nhánh raw QSPI trước Linux handoff
+    objective: 'Kiểm tra logic tính toán địa chỉ và kích thước dữ liệu cần đọc từ QSPI Flash. Phạm vi tự động hóa
+      host: Kiểm tra hợp đồng source và cấu hình của nhánh raw QSPI trước Linux handoff.'
+    verifies:
+    - UBOOT-SDD-BOOT-003
+    env: 'U2: Source contract; Python host harness, checkout U-Boot chỉ đọc.'
+    precond: 'AUTOMATED_HOST: đặt UBOOT_SOURCE_ROOT tới đúng checkout U-Boot; ghi commit và dirty state. PASS không
+      thay thế build, board runtime, flash persistence hoặc Linux boot evidence.'
+    status: AUTOMATED_HOST
+    steps:
+    - Đọc các biến địa chỉ QSPI và định nghĩa `check_dtb`, `check_kernel`, `get_rootfs_size`, `boot_qspi`.
+    - Xác nhận DTB/Image/initramfs được kiểm tra trước các lệnh copy sang DDR.
+    - Xác nhận `booti` chỉ nằm sau chuỗi điều kiện và mọi đường trả về gọi `boot_fail`.
+    expected: Địa chỉ nguồn và thứ tự check-copy-handoff đúng baseline; nhánh trả về gọi boot_fail. Test tĩnh không
+      chứng minh kích thước hợp lệ, không chứng minh kiểm overflow/range/overlap hoặc Linux boot thành công. Đối
+      chiếu với UBOOT-SDD-BOOT-003.
+    automation: tests/run_unit_tests.py; CI chạy qua make ut
+    evidence_required: JUnit XML và JSON summary từ `python3 tests/run_unit_tests.py`; source root, commit, dirty
+      state, thời gian chạy và assertion failure nếu có.
+  - id: UBOOT-UT-BOOT-004
+    title: Kiểm tra logic chọn partition eMMC và đọc boot image sau khi hợp đồng module được chốt
+    objective: 'Kiểm tra nhánh eMMC của UBOOT-SDD-BOOT-004: khởi tạo controller, chọn đúng partition và đọc ba thành
+      phần boot; lỗi init hoặc đọc phải dừng nhánh mà không handoff.'
+    verifies:
+    - UBOOT-SDD-BOOT-004
+    env: 'U1: Host harness mock và stub'
+    precond: 'BLOCKED: UBOOT-SDD-BOOT-004 là TARGET_BLOCKED: defconfig baseline không bật MMC, chưa có controller
+      trong Device Tree, chưa có symbol eMMC loader; bootmenu_1 hiện trả unavailable và false. Khi có symbol: harness
+      C với stub block device (hàm đọc block trả dữ liệu từ file image), bảng partition giả có partition boot đúng
+      và partition sai, image có magic 0x05435352 tại cộng 0x38 và image không có magic. Số partition, kích thước
+      block và offset artifact trên eMMC còn TBD_HW.'
+    steps:
+    - Gọi hàm khởi tạo eMMC (symbol TBD) với stub controller trả thành công; xác nhận trạng thái sẵn sàng và số
+      block được ghi nhận.
+    - Gọi hàm chọn partition với chỉ số partition boot đã cấu hình; xác nhận hàm trả đúng offset bắt đầu.
+    - Gọi hàm đọc artifact với image hợp lệ; xác nhận dữ liệu đích khớp byte với file nguồn và magic được kiểm tại
+      cộng 0x38.
+    - Cho stub khởi tạo trả lỗi; xác nhận hàm trả mã lỗi, không gọi hàm chọn partition.
+    - Cho stub đọc block trả lỗi giữa chừng; xác nhận hàm trả mã lỗi đọc, không gọi `booti`.
+    - Chọn partition không tồn tại; xác nhận hàm trả lỗi partition và ghi reason token vào `boot_errmsg`.
+    expected: 'Vector hợp lệ: dữ liệu đích khớp nguồn, magic hợp lệ, hàm trả 0. Lỗi init, lỗi đọc, partition sai:
+      hàm trả mã lỗi khác 0, đếm lời gọi `booti` bằng 0, `boot_errmsg` chứa token xác định nguyên nhân. Đối chiếu
+      với UBOOT-SDD-BOOT-004.'
+    automation: 'MANUAL / BLOCKED: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit, log harness, hash image fixture, commit chứa symbol eMMC loader khi có. JUnit chỉ
+      được yêu cầu sau khi có test body và runner thực thi case này.
+    status: BLOCKED
+  - id: UBOOT-UT-BOOT-005
+    title: Kiểm tra logic xử lý tham số network load chỉ trong chế độ debug
+    objective: 'Kiểm tra nhánh network của UBOOT-SDD-BOOT-005: chỉ khởi tạo MAC, PHY và nạp firmware khi profile
+      debug được bật; trong profile sản phẩm, tham số network không được tạo thành boot source.'
+    verifies:
+    - UBOOT-SDD-BOOT-005
+    env: 'U1: Host harness mock và stub'
+    precond: 'BLOCKED: UBOOT-SDD-BOOT-005 là TARGET_BLOCKED: defconfig baseline không bật NET, chưa có symbol loader
+      network và chưa có cờ profile debug được duyệt. Khi có symbol: harness C với stub MAC/PHY trả link up hoặc
+      link down, stub tải file trả buffer hoặc lỗi; cờ profile debug bật hoặc tắt; biến ipaddr, serverip, gatewayip,
+      netmask giả. Tên biến cờ debug và cách cấp quyền còn TBD_PRODUCT.'
+    steps:
+    - Với cờ debug tắt, gọi hàm xử lý tham số network (symbol TBD); xác nhận hàm trả từ chối và không gọi stub khởi
+      tạo MAC.
+    - Với cờ debug bật và link up, gọi hàm; xác nhận stub khởi tạo MAC rồi PHY được gọi đúng một lần mỗi stub và
+      buffer đích nhận đúng kích thước file.
+    - Với cờ debug bật và link down, gọi hàm; xác nhận hàm trả lỗi link và không gọi stub tải file.
+    - Với cờ debug bật, cho stub tải file trả lỗi; xác nhận hàm trả lỗi tải, buffer đích không được đánh dấu hợp
+      lệ.
+    - Xác nhận trong mọi vector hàm không ghi tên nguồn network vào danh sách boot_targets.
+    expected: 'Debug tắt: trả từ chối, không có lời gọi stub phần cứng. Debug bật và link up: nạp thành công, kích
+      thước buffer bằng kích thước file. Link down hoặc tải lỗi: mã lỗi tương ứng, buffer không hợp lệ. boot_targets
+      không bao giờ chứa network. Đối chiếu với UBOOT-SDD-BOOT-005.'
+    automation: 'MANUAL / BLOCKED: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit, log harness, commit chứa symbol network loader khi có. JUnit chỉ được yêu cầu sau
+      khi có test body và runner thực thi case này.
+    status: BLOCKED
+  - id: UBOOT-UT-BOOT-006
+    title: Kiểm tra phép tính khoảng đích Kernel, DTB và initramfs trước khi copy
+    objective: Đặc tả vector cho hàm kiểm khoảng [start, end), overflow, giới hạn DDR và chồng lấn của UBOOT-SDD-BOOT-006;
+      chỉ chạy trên implementation thật sau khi có symbol, không dùng phép tính riêng của harness làm bằng chứng
+      U-Boot PASS.
+    verifies:
+    - UBOOT-SDD-BOOT-006
+    env: 'U1: Host harness mock và stub'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Harness Python tái hiện phép tính kích thước của `boot_qspi`: fdt_size
+      từ totalsize, kernel_size từ 4 byte tại cộng 0x10 của Image, rootfs_size bằng initrd-end trừ initrd-start.
+      Bảng DDR: kernel_addr_r 0x81000000, fdt_addr_r 0x82000000, ramdisk_addr_r 0x84000000, đáy DDR 0x80000000.
+      Giới hạn trên DDR khả dụng còn chưa chốt; harness tham số hoá giới hạn này. Baseline chưa có routine kiểm
+      range, nên ba vector từ chối chỉ chạy được khi routine được bổ sung.'
+    steps:
+    - 'Vector mẫu: kernel_size 15440896, fdt_size 4567, rootfs_size 22738658; tính end của từng khoảng và xác nhận
+      kernel kết thúc tại 0x81EB9C00, nhỏ hơn 0x82000000.'
+    - 'Vector biên: kernel_size 0x1000000; xác nhận end bằng 0x82000000 chạm fdt_addr_r và phép kiểm chồng lấn phải
+      từ chối.'
+    - 'Vector overflow: kernel_size 0xFFFFFFFF với kernel_addr_r 0x81000000; xác nhận phép cộng 32 bit tràn được
+      phát hiện và bị từ chối.'
+    - 'Vector initrd đảo thứ tự: initrd-start 0x84000000, initrd-end 0x83000000; xác nhận rootfs_size âm bị từ chối
+      trước copy.'
+    - 'Vector vượt DDR: ramdisk_addr_r cộng rootfs_size lớn hơn giới hạn DDR tham số hoá (thử cả 0x90000000 và 0x100000000);
+      xác nhận bị từ chối với giới hạn 256 MB khi rootfs_size bằng 0x0C000000.'
+    - 'Vector kích thước 0: kernel_size 0; xác nhận bị từ chối.'
+    expected: 'Vector mẫu: ba khoảng hợp lệ, không giao nhau, kernel end 0x81EB9C00, fdt end 0x820011D7, initramfs
+      end 0x855AF6E2. Vector chạm fdt_addr_r, tràn 32 bit, initrd đảo, vượt DDR, kích thước 0: hàm kiểm trả mã lỗi
+      khác 0 và không gọi `cp.b`. Khi routine kiểm chưa có trong baseline, harness báo thiếu symbol, không báo đạt.
+      Đối chiếu với UBOOT-SDD-BOOT-006.'
+    automation: 'MANUAL / NOT RUN: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit từ `make ut`, bảng vector và kết quả, giới hạn DDR dùng trong lần chạy, commit U-Boot.
+      JUnit chỉ được yêu cầu sau khi có test body và runner thực thi case này.
+    status: NOT RUN
+  - id: UBOOT-UT-BOOT-007
+    title: Kiểm tra tham số handoff raw Image truyền cho booti theo hợp đồng DDR
+    objective: 'Kiểm tra UBOOT-SDD-BOOT-007: `boot_qspi` gọi `booti` với kernel_addr_r, cặp ramdisk_addr_r và rootfs_size,
+      fdt_addr_r đúng baseline; a0 giữ hart ID từ OpenSBI, a1 trỏ FDT runtime; `booti` trả về thì đặt `boot_errmsg`
+      bằng booti_returned.'
+    verifies:
+    - UBOOT-SDD-BOOT-007
+    env: 'U1: Host harness mock và stub'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Harness cần thực thi chính script U-Boot hoặc gọi symbol handoff
+      thật với stub có log lời gọi; nếu chỉ phân tích chuỗi lệnh thì đây là source review, chưa phải UT hành vi.
+      Giá trị bootargs và cách cập nhật /chosen trước handoff còn TBD_PRODUCT.'
+    steps:
+    - Trích tham số của `booti` trong `boot_qspi`; xác nhận đúng ba đối số kernel_addr_r, ramdisk_addr_r kèm rootfs_size,
+      fdt_addr_r.
+    - Đối chiếu ba biến với giá trị 0x81000000, 0x84000000 và 0x82000000 trong cùng file env.
+    - 'Khi có runner thực thi script thật: cho các stub kiểm tra trả true và stub `booti` giữ quyền; xác nhận `boot_fail`
+      không được gọi.'
+    - 'Khi runner thực thi script thật: cho stub `booti` trả về; xác nhận `boot_errmsg` thành booti_returned rồi
+      `boot_fail` được gọi và kết quả cuối là false.'
+    - Xác nhận không có lệnh ghi /chosen bootargs trong `boot_qspi`; ghi nhận đây là điều kiện TBD của thiết kế,
+      không phải lỗi harness.
+    - Không tự gán a0/a1 trong harness để tuyên bố handoff PASS; chuyển kiểm giá trị thanh ghi và FDT cuối sang
+      UBOOT-IT-019 trên chương trình đích.
+    expected: 'Source contract: tham số `booti` là 0x81000000, 0x84000000 với rootfs_size và FDT đầu vào 0x82000000;
+      booti trả về thì đặt booti_returned rồi gọi boot_fail. FDT cuối và a0/a1 chỉ có verdict từ UBOOT-IT-019; phép
+      mô phỏng không thay thế phép thử đó. Đối chiếu với UBOOT-SDD-BOOT-007.'
+    automation: 'MANUAL / NOT RUN: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit từ `make ut`, trích đoạn env, commit U-Boot, log mô phỏng hai nhánh. JUnit chỉ được
+      yêu cầu sau khi có test body và runner thực thi case này.
+    status: NOT RUN
+  - id: UBOOT-UT-BOOT-008
+    title: Kiểm tra kiểm tra magic raw Image tại cộng 0x38 và lựa chọn booti thay vì bootm
+    objective: 'Kiểm tra UBOOT-SDD-BOOT-008: `check_kernel` đọc 4 byte tại qspi_kernel_addr cộng 0x38 và chỉ chấp
+      nhận 0x05435352; đường raw gọi `booti`; FIT và `bootm` là profile riêng chưa có bằng chứng runtime.'
+    verifies:
+    - UBOOT-SDD-BOOT-008
+    env: 'U1: Host harness mock và stub'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Cần runner thực thi lệnh `check_kernel` của U-Boot với bộ nhớ giả
+      được kiểm soát; fixture Image 64 byte đặt magic 0x05435352 tại cộng 0x38. Mô hình Python tự viết chỉ chuẩn
+      bị vector, không chứng minh lệnh itest.l thật. FIT bootm không thuộc case này.'
+    steps:
+    - Nạp header hợp lệ vào buffer giả; chạy `check_kernel` mô phỏng; xác nhận trả true và không đặt `boot_errmsg`.
+    - Nạp header có magic 0x00000000; xác nhận trả false và `boot_errmsg` bằng no_riscv_image_at_0xc0600000.
+    - Nạp header có magic đảo byte 0x52534305; xác nhận trả false vì phép so `itest.l` so sánh little-endian 32
+      bit.
+    - Nạp buffer chỉ 0x30 byte; xác nhận harness báo đọc ngoài buffer và không trả true.
+    - Phân tích `boot_qspi`; xác nhận lệnh handoff là `booti`, không có `bootm`, và defconfig vẫn bật CONFIG_FIT
+      và CONFIG_FIT_SIGNATURE.
+    expected: 'Khi chạy lệnh U-Boot thật: magic 0x05435352 cho true; magic sai cho false và token no_riscv_image_at_0xc0600000;
+      đọc ngoài buffer không được cho true. Nếu mới chạy mô hình riêng của harness thì giữ NOT RUN. Đường raw dùng
+      booti; FIT bootm là profile riêng. Đối chiếu với UBOOT-SDD-BOOT-008.'
+    automation: 'MANUAL / NOT RUN: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit từ `make ut`, hash header fixture, trích env và defconfig, commit U-Boot. JUnit chỉ
+      được yêu cầu sau khi có test body và runner thực thi case này.
+    status: NOT RUN
+- heading: Nhóm testcase Environment
+  level: 2
+  role: test_cases
+  items:
+  - id: UBOOT-UT-ENV-001
+    title: Kiểm tra hàm đọc biến Environment boot source theo allowlist baseline
+    objective: 'Kiểm tra UBOOT-SDD-ENV-001: các biến địa chỉ runtime, địa chỉ QSPI và boot policy được đọc từ Environment
+      và chỉ giá trị trong allowlist mới được áp dụng.'
+    verifies:
+    - UBOOT-SDD-ENV-001
+    env: 'U1: Host harness mock và stub'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Harness Python đọc file env của checkout và một Environment giả
+      dạng text. Allowlist boot source baseline: qspi và console; eMMC là mục menu trả unavailable. Danh sách biến
+      được phép thay đổi khi runtime còn TBD_PRODUCT; harness dùng tập tối thiểu kernel_addr_r, fdt_addr_r, ramdisk_addr_r,
+      qspi_dtb_addr, qspi_kernel_addr, qspi_rootfs_addr, bootcmd.'
+    steps:
+    - Phân tích file env baseline; xác nhận sáu biến địa chỉ có giá trị 0x81000000, 0x82000000, 0x84000000, 0xc0500000,
+      0xc0600000, 0xc1a00000.
+    - Gọi hàm phân tích boot source (symbol TBD) với bootmenu_0 bằng run boot_qspi; xác nhận nguồn trả về là qspi.
+    - Gọi với Environment giả có bootcmd bằng run boot_net; xác nhận hàm từ chối vì nguồn ngoài allowlist.
+    - Gọi với kernel_addr_r bằng chuỗi không phải số hex (abc); xác nhận hàm trả lỗi phân tích và không dùng giá
+      trị mặc định ngầm.
+    - Gọi với kernel_addr_r bằng 0x7FF00000 (dưới đáy DDR); xác nhận hàm từ chối giá trị ngoài DDR.
+    expected: Sáu biến baseline đúng giá trị; nguồn qspi được chấp nhận; boot_net, giá trị không phải hex và địa
+      chỉ dưới 0x80000000 bị từ chối với mã lỗi riêng cho từng trường hợp. Đối chiếu với UBOOT-SDD-ENV-001.
+    automation: 'MANUAL / NOT RUN: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit từ `make ut`, Environment giả dùng trong lần chạy, commit U-Boot. JUnit chỉ được yêu
+      cầu sau khi có test body và runner thực thi case này.
+    status: NOT RUN
+  - id: UBOOT-UT-ENV-002
+    title: Kiểm tra cấu hình và logic source của redundant Environment trên external SPI NOR
+    objective: 'Kiểm tra logic kiểm tra tính hợp lệ của các biến môi trường điều khiển boot. Phạm vi tự động hóa
+      host: Kiểm tra cấu hình và logic source của redundant Environment trên external SPI NOR.'
+    verifies:
+    - UBOOT-SDD-ENV-002
+    env: 'U2: Source contract; Python host harness, checkout U-Boot chỉ đọc.'
+    precond: 'AUTOMATED_HOST: đặt UBOOT_SOURCE_ROOT tới đúng checkout U-Boot; ghi commit và dirty state. PASS không
+      thay thế build, board runtime, flash persistence hoặc Linux boot evidence.'
+    status: AUTOMATED_HOST
+    steps:
+    - Đọc defconfig và xác nhận bus 1/CS 0, ENV_SIZE, sector, primary/redundant offset.
+    - Đọc `env/sf.c`; xác nhận load đọc hai copy, save ghi copy mới và có readback.
+    - Xác nhận backend đăng ký cả callback load và save.
+    expected: Source/config dùng 0x00700000 và 0x00780000 trên bus 1/CS 0, có redundant selection và readback source
+      path. Đối chiếu với UBOOT-SDD-ENV-002.
+    automation: tests/run_unit_tests.py; CI chạy qua make ut
+    evidence_required: JUnit XML và JSON summary từ `python3 tests/run_unit_tests.py`; source root, commit, dirty
+      state, thời gian chạy và assertion failure nếu có.
+  - id: UBOOT-UT-ENV-003
+    title: Kiểm tra logic chọn bản Environment hợp lệ theo CRC và cờ trạng thái
+    objective: 'Kiểm tra UBOOT-SDD-ENV-003: với hai bản Environment tại 0x00700000 và 0x00780000, backend chọn bản
+      có CRC đúng và cờ trạng thái mới hơn; cả hai sai thì dùng default.'
+    verifies:
+    - UBOOT-SDD-ENV-003
+    env: 'U1: Host harness mock và stub'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Harness Python tạo hai buffer 0x20000 byte theo định dạng redundant
+      của U-Boot: 4 byte CRC32, 1 byte cờ, dữ liệu. Cờ hợp lệ theo quy ước U-Boot: giá trị cờ cao hơn là bản mới,
+      cờ obsolete bị bỏ. Logic chọn bản được tái hiện từ `env_sf_load` và hàm chung env_import_redund (ASCII trong
+      source). Mức recovery khi cả hai bản hỏng còn TBD_PRODUCT.'
+    steps:
+    - Hai bản CRC đúng, cờ bản A mới hơn bản B; xác nhận bản A được chọn.
+    - Bản A CRC sai, bản B CRC đúng; xác nhận bản B được chọn và bản A được đánh dấu không hợp lệ.
+    - Cả hai bản CRC sai; xác nhận hàm trả trạng thái dùng default và cờ recovery được đặt.
+    - Hai bản CRC đúng, cờ bằng nhau; xác nhận lựa chọn ổn định (cùng một bản qua hai lần gọi).
+    - Bản A CRC đúng nhưng cờ obsolete, bản B CRC đúng cờ active; xác nhận bản B được chọn.
+    expected: Bản có CRC đúng và cờ mới hơn luôn được chọn; CRC sai không bao giờ được dùng; cả hai sai thì trả
+      trạng thái default kèm cờ recovery; lựa chọn lặp lại cho cùng kết quả. Đối chiếu với UBOOT-SDD-ENV-003.
+    automation: 'MANUAL / NOT RUN: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit từ `make ut`, hash hai buffer fixture của từng vector, commit U-Boot. JUnit chỉ được
+      yêu cầu sau khi có test body và runner thực thi case này.
+    status: NOT RUN
+  - id: UBOOT-UT-ENV-004
+    title: Kiểm tra giới hạn cập nhật biến Environment theo danh sách và quyền chế độ
+    objective: 'Kiểm tra UBOOT-SDD-ENV-004: lệnh cập nhật Environment chỉ chấp nhận biến trong danh sách được phép
+      và chỉ khi chế độ vận hành cho phép; biến policy không được sửa từ console sản phẩm.'
+    verifies:
+    - UBOOT-SDD-ENV-004
+    env: 'U1: Host harness mock và stub'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Harness Python mô phỏng hàm kiểm quyền cập nhật (symbol TBD) với
+      bảng allowlist giả: biến được phép ở chế độ phát triển (ipaddr, serverip, bootdelay), biến bị khóa ở mọi chế
+      độ (bootcmd, qspi_kernel_addr). Danh sách thật và cờ chế độ sản phẩm còn TBD_PRODUCT.'
+    steps:
+    - Chế độ phát triển, cập nhật bootdelay bằng 3; xác nhận được chấp nhận.
+    - Chế độ phát triển, cập nhật bootcmd; xác nhận bị từ chối với mã lỗi biến bị khóa.
+    - Chế độ sản phẩm, cập nhật bootdelay; xác nhận bị từ chối với mã lỗi chế độ không cho phép.
+    - Chế độ phát triển, cập nhật qspi_kernel_addr bằng 0xc0000000; xác nhận bị từ chối và giá trị cũ 0xc0600000
+      không đổi.
+    - Chế độ phát triển, cập nhật biến không có trong bảng (foo); xác nhận bị từ chối.
+    expected: Chỉ cập nhật bootdelay ở chế độ phát triển được chấp nhận; bốn vector còn lại trả mã lỗi riêng và
+      giá trị gốc không đổi. Đối chiếu với UBOOT-SDD-ENV-004.
+    automation: 'MANUAL / NOT RUN: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit từ `make ut`, bảng allowlist dùng trong lần chạy, commit U-Boot. JUnit chỉ được yêu
+      cầu sau khi có test body và runner thực thi case này.
+    status: NOT RUN
+  - id: UBOOT-UT-ENV-005
+    title: Kiểm logic updater và readback
+    objective: Kiểm update_firmware chặn vùng ngoài allowlist, hash sai và lỗi ghi; chỉ bản đọc lại đúng hash được
+      đánh dấu hợp lệ.
+    verifies:
+    - UBOOT-SDD-ENV-005
+    env: 'U1: Host harness mock và stub'
+    precond: 'BLOCKED: Symbol, layout và atomic marker TBD_PRODUCT. Mock flash, hash và quyền update với fixture
+      hai slot.'
+    steps:
+    - Ghi image hợp lệ vào inactive slot, xác nhận readback trước commit.
+    - Gây lỗi erase/write/hash/overflow; xác nhận active slot không đổi.
+    expected: Chỉ hash đúng mới đổi active; mọi lỗi giữ bản cũ và trả mã nguyên nhân. Đối chiếu với UBOOT-SDD-ENV-005.
+    automation: 'MANUAL / BLOCKED: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit, mock trace, hash fixture JUnit chỉ được yêu cầu sau khi có test body và runner thực
+      thi case này.
+    status: BLOCKED
+- heading: Nhóm testcase driver
+  level: 2
+  role: test_cases
+  items:
+  - id: UBOOT-UT-DRV-001
+    title: Kiểm tra hợp đồng cấu hình UART console của board baseline
+    objective: 'Kiểm tra logic khởi tạo và cấu hình UART driver. Phạm vi tự động hóa host: Kiểm tra hợp đồng cấu
+      hình UART console của board baseline.'
+    verifies:
+    - UBOOT-SDD-DRV-001
+    env: 'U2: Source contract; Python host harness, checkout U-Boot chỉ đọc.'
+    precond: 'AUTOMATED_HOST: đặt UBOOT_SOURCE_ROOT tới đúng checkout U-Boot; ghi commit và dirty state. PASS không
+      thay thế build, board runtime, flash persistence hoặc Linux boot evidence.'
+    status: AUTOMATED_HOST
+    steps:
+    - Đọc Device Tree và board hook của checkout U-Boot.
+    - Xác nhận `chosen/stdout-path` trỏ `uart0`, UART dùng SiFive binding và tốc độ 115200.
+    - Xác nhận board hook phát thông tin nhận dạng board qua console.
+    expected: Device Tree và board hook giữ cấu hình console UART baseline; phép kiểm host chưa thực thi putc/getc/setbrg
+      trong serial_sifive.c và không chứng minh truyền nhận hay xử lý lỗi clock trên board. Đối chiếu với UBOOT-SDD-DRV-001.
+    automation: tests/run_unit_tests.py; CI chạy qua make ut
+    evidence_required: JUnit XML và JSON summary từ `python3 tests/run_unit_tests.py`; source root, commit, dirty
+      state, thời gian chạy và assertion failure nếu có.
+  - id: UBOOT-UT-DRV-002
+    title: Kiểm tra hợp đồng cấu hình hai SPI controller và SPI-NOR driver của baseline
+    objective: 'Kiểm tra logic xử lý truyền nhận dữ liệu của UART driver. Phạm vi tự động hóa host: Kiểm tra hợp
+      đồng cấu hình hai SPI controller và SPI-NOR driver của baseline.'
+    verifies:
+    - UBOOT-SDD-DRV-002
+    env: 'U2: Source contract; Python host harness, checkout U-Boot chỉ đọc.'
+    precond: 'AUTOMATED_HOST: đặt UBOOT_SOURCE_ROOT tới đúng checkout U-Boot; ghi commit và dirty state. PASS không
+      thay thế build, board runtime, flash persistence hoặc Linux boot evidence.'
+    status: AUTOMATED_HOST
+    steps:
+    - Đọc Device Tree và defconfig của checkout U-Boot.
+    - Xác nhận PS QSPI chứa artifact, external SiFive SPI chứa Environment và mỗi controller có flash node riêng.
+    - Xác nhận SPI, SPI-mem, SPI-NOR và các driver cần thiết được bật.
+    expected: Hai controller và hai vai trò lưu trữ không bị đồng nhất; các option driver bắt buộc đều bật. Test
+      tĩnh chưa gọi zynqmp_qspi_exec_op hoặc sifive_spi_exec_op để đo truyền dữ liệu/lỗi. Đối chiếu với UBOOT-SDD-DRV-002.
+    automation: tests/run_unit_tests.py; CI chạy qua make ut
+    evidence_required: JUnit XML và JSON summary từ `python3 tests/run_unit_tests.py`; source root, commit, dirty
+      state, thời gian chạy và assertion failure nếu có.
+  - id: UBOOT-UT-DRV-003
+    title: Kiểm tra khởi tạo eMMC controller, đọc block và truy cập partition
+    objective: 'Kiểm tra UBOOT-SDD-DRV-003: driver eMMC cung cấp init, đọc block và truy cập partition; lỗi phải
+      trả mã lỗi cho lớp gọi.'
+    verifies:
+    - UBOOT-SDD-DRV-003
+    env: 'U1: Host harness mock và stub'
+    precond: 'BLOCKED: UBOOT-SDD-DRV-003 là TARGET_BLOCKED: CONFIG_MMC không bật trong defconfig, Device Tree không
+      có node mmc, chưa có symbol driver trong profile. Khi có driver: harness C với stub thanh ghi controller (trạng
+      thái sẵn sàng, bận, lỗi CRC) và image block giả. Địa chỉ controller, tần số bus và kích thước block còn TBD_HW.'
+    steps:
+    - Gọi hàm init với stub trả sẵn sàng; xác nhận trả 0 và thông số block được điền.
+    - Gọi đọc 8 block từ LBA 0 vào buffer; xác nhận buffer khớp fixture.
+    - Gọi đọc với stub báo lỗi CRC; xác nhận trả mã lỗi, buffer được đánh dấu không hợp lệ.
+    - Gọi init với stub giữ trạng thái bận quá timeout giả; xác nhận trả mã lỗi timeout, không treo vòng lặp (harness
+      đếm vòng lặp).
+    - Gọi truy cập partition ngoài bảng; xác nhận trả mã lỗi partition.
+    expected: 'Init và đọc hợp lệ: trả 0, dữ liệu khớp. Lỗi CRC, timeout, partition sai: mã lỗi riêng, không treo,
+      buffer không hợp lệ. Đối chiếu với UBOOT-SDD-DRV-003.'
+    automation: 'MANUAL / BLOCKED: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit, log harness, commit chứa driver eMMC khi có. JUnit chỉ được yêu cầu sau khi có test
+      body và runner thực thi case này.
+    status: BLOCKED
+  - id: UBOOT-UT-DRV-004
+    title: Kiểm tra network debug loader khởi tạo MAC, PHY và trả trạng thái link
+    objective: 'Kiểm tra UBOOT-SDD-DRV-004: loader network trong chế độ debug khởi tạo MAC rồi PHY và trả trạng
+      thái link chính xác; lỗi phải trả mã lỗi.'
+    verifies:
+    - UBOOT-SDD-DRV-004
+    env: 'U1: Host harness mock và stub'
+    precond: 'BLOCKED: UBOOT-SDD-DRV-004 là TARGET_BLOCKED: CONFIG_NET không bật, không có node ethernet trong Device
+      Tree, chưa có symbol loader. Khi có driver: harness C với stub thanh ghi MAC và stub PHY qua MDIO (trạng thái
+      link up, link down, PHY không trả lời). Địa chỉ MAC, địa chỉ PHY và thời gian chờ autoneg còn TBD_HW.'
+    steps:
+    - Stub PHY báo link up; gọi init; xác nhận thứ tự gọi là MAC rồi PHY và hàm trả link up.
+    - Stub PHY báo link down; xác nhận hàm trả link down và không bắt đầu tải.
+    - Stub PHY không trả lời; xác nhận hàm trả lỗi PHY sau số lần thử giả, không treo.
+    - Stub MAC trả lỗi reset; xác nhận hàm trả lỗi MAC và không gọi stub PHY.
+    expected: 'Link up: trả link up, thứ tự MAC rồi PHY. Link down: trả link down. PHY im lặng hoặc MAC lỗi: mã
+      lỗi riêng, không treo, không tải. Đối chiếu với UBOOT-SDD-DRV-004.'
+    automation: 'MANUAL / BLOCKED: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit, log harness, commit chứa driver network khi có. JUnit chỉ được yêu cầu sau khi có
+      test body và runner thực thi case này.
+    status: BLOCKED
+  - id: UBOOT-UT-DRV-005
+    title: Kiểm tra I2C đọc MAC address từ EEPROM bằng stub bus và slave
+    objective: 'Kiểm tra UBOOT-SDD-DRV-005: driver I2C khởi tạo bus, truy cập đúng địa chỉ slave và offset, đọc
+      đủ 6 byte MAC và từ chối MAC không hợp lệ.'
+    verifies:
+    - UBOOT-SDD-DRV-005
+    env: 'U1: Host harness mock và stub'
+    precond: 'BLOCKED: UBOOT-SDD-DRV-005 là TARGET_BLOCKED: Device Tree không có node i2c, chưa có driver và chưa
+      có địa chỉ slave, offset EEPROM được duyệt. Khi có driver: harness C với stub bus I2C trả dữ liệu theo địa
+      chỉ slave và offset; fixture MAC hợp lệ 6 byte, MAC toàn 0xFF, MAC toàn 0x00, slave không ACK. Địa chỉ slave
+      và offset còn TBD_HW.'
+    steps:
+    - Stub trả MAC hợp lệ tại đúng slave và offset; xác nhận hàm trả 0 và 6 byte khớp.
+    - Stub trả toàn 0xFF; xác nhận hàm trả lỗi MAC không hợp lệ.
+    - Stub trả toàn 0x00; xác nhận hàm trả lỗi MAC không hợp lệ.
+    - Stub không ACK slave; xác nhận hàm trả lỗi bus và không ghi MAC vào Environment.
+    - Gọi với offset sai một byte; xác nhận hàm không chấp nhận dữ liệu lệch.
+    expected: MAC hợp lệ được chấp nhận đúng 6 byte; toàn 0xFF, toàn 0x00, không ACK, offset lệch bị từ chối và
+      không có phép ghi Environment. Đối chiếu với UBOOT-SDD-DRV-005.
+    automation: 'MANUAL / BLOCKED: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit, log harness, commit chứa driver I2C khi có. JUnit chỉ được yêu cầu sau khi có test
+      body và runner thực thi case này.
+    status: BLOCKED
+  - id: UBOOT-UT-DRV-006
+    title: Xác nhận network debug loader không được gọi như boot source sản phẩm
+    objective: 'Kiểm tra mặt phủ định của UBOOT-SDD-DRV-004: trong cấu hình baseline và trong logic loader, network
+      không xuất hiện trong boot_targets, bootmenu hay `distro_bootcmd`.'
+    verifies:
+    - UBOOT-SDD-DRV-004
+    env: 'U2: Source contract'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Checkout U-Boot chỉ đọc; harness Python đọc defconfig, file env,
+      include/configs/viettel_sovra_rocket.h. Phần kiểm trên loader thật chờ symbol của UBOOT-SDD-DRV-004.'
+    steps:
+    - Đọc defconfig; xác nhận dòng CONFIG_NET is not set và không có CONFIG_CMD_TFTPBOOT, CONFIG_CMD_DHCP.
+    - Đọc BOOT_TARGET_DEVICES trong header board; xác nhận chỉ có mục qspi.
+    - Đọc bootmenu_0, bootmenu_1, bootmenu_2 trong env; xác nhận không có mục network.
+    - Tìm trong env mọi lệnh tftp, dhcp, nfs; xác nhận không có.
+    - 'Khi có loader network: gọi hàm với cờ debug tắt; xác nhận hàm không thêm nguồn vào boot policy.'
+    expected: 'Baseline: CONFIG_NET tắt, boot_targets chỉ qspi, bootmenu không có network, env không có lệnh network.
+      Bốn bước đầu có thể chạy ngay; bước năm chờ symbol. Đối chiếu với UBOOT-SDD-DRV-004.'
+    automation: 'MANUAL / NOT RUN: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit từ `make ut`, trích defconfig và env, commit U-Boot. JUnit chỉ được yêu cầu sau khi
+      có test body và runner thực thi case này.
+    status: NOT RUN
+- heading: Nhóm testcase bộ nhớ và layout
+  level: 2
+  role: test_cases
+  items:
+  - id: UBOOT-UT-MEM-001
+    title: Kiểm tra các địa chỉ đích runtime nằm trong DDR và có thứ tự hợp lệ
+    objective: 'Kiểm tra logic tính toán địa chỉ và kích thước các vùng nhớ chứa boot image. Phạm vi tự động hóa
+      host: Kiểm tra các địa chỉ đích runtime nằm trong DDR và có thứ tự hợp lệ.'
+    verifies:
+    - UBOOT-SDD-MEM-001
+    env: 'U2: Source contract; Python host harness, checkout U-Boot chỉ đọc.'
+    precond: 'AUTOMATED_HOST: đặt UBOOT_SOURCE_ROOT tới đúng checkout U-Boot; ghi commit và dirty state. PASS không
+      thay thế build, board runtime, flash persistence hoặc Linux boot evidence.'
+    status: AUTOMATED_HOST
+    steps:
+    - Đọc DDR range từ Device Tree và địa chỉ Kernel/FDT/initramfs từ board Environment.
+    - Chuyển giá trị sang số nguyên và kiểm tra tất cả nằm trong DDR.
+    - Xác nhận thứ tự Kernel < FDT < initramfs và mỗi địa chỉ page-aligned.
+    expected: 0x81000000, 0x82000000 và 0x84000000 nằm trong DDR 0x80000000..0xffffffff, tăng dần và page-aligned.
+      Đối chiếu với UBOOT-SDD-MEM-001.
+    automation: tests/run_unit_tests.py; CI chạy qua make ut
+    evidence_required: JUnit XML và JSON summary từ `python3 tests/run_unit_tests.py`; source root, commit, dirty
+      state, thời gian chạy và assertion failure nếu có.
+  - id: UBOOT-UT-MEM-002
+    title: Kiểm tra PS QSPI artifact layout tách biệt external SPI-NOR Environment layout
+    objective: 'Kiểm tra hàm kiểm tra giới hạn địa chỉ và phát hiện chồng lấn vùng nhớ. Phạm vi tự động hóa host:
+      Kiểm tra PS QSPI artifact layout tách biệt external SPI-NOR Environment layout.'
+    verifies:
+    - UBOOT-SDD-MEM-002
+    env: 'U2: Source contract; Python host harness, checkout U-Boot chỉ đọc.'
+    precond: 'AUTOMATED_HOST: đặt UBOOT_SOURCE_ROOT tới đúng checkout U-Boot; ghi commit và dirty state. PASS không
+      thay thế build, board runtime, flash persistence hoặc Linux boot evidence.'
+    status: AUTOMATED_HOST
+    steps:
+    - Đọc PS QSPI aperture và external SPI node từ Device Tree.
+    - Đối chiếu ba địa chỉ artifact với PS QSPI aperture.
+    - Đối chiếu hai Environment offset với external SPI-NOR bus 1/CS 0.
+    expected: Artifact thuộc PS QSPI aperture; Environment dùng offset dưới 8 MiB trên external SPI bus 1/CS 0.
+      Đối chiếu với UBOOT-SDD-MEM-002.
+    automation: tests/run_unit_tests.py; CI chạy qua make ut
+    evidence_required: JUnit XML và JSON summary từ `python3 tests/run_unit_tests.py`; source root, commit, dirty
+      state, thời gian chạy và assertion failure nếu có.
+  - id: UBOOT-UT-MEM-003
+    title: Kiểm tra phép kiểm alignment, kích thước khác 0, overflow, phạm vi và chồng lấn
+    objective: 'Kiểm tra UBOOT-SDD-MEM-003: hàm kiểm vùng nhớ từ chối alignment sai, size 0, tràn địa chỉ, ngoài
+      DDR và giao với vùng đã chiếm; chấp nhận vùng hợp lệ.'
+    verifies:
+    - UBOOT-SDD-MEM-003
+    env: 'U1: Host harness mock và stub'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Harness Python cài hàm kiểm theo thiết kế (symbol TBD trong baseline):
+      tham số start, size, alignment, bảng vùng đã chiếm gồm U-Boot 0x80200000 với kích thước TBD, Kernel 0x81000000
+      với 15440896 byte. Giới hạn DDR tham số hoá (0x90000000 hoặc 0x100000000) vì chưa chốt. Alignment yêu cầu:
+      4 KiB cho Kernel và initramfs, 8 byte cho FDT theo thiết kế dự thảo.'
+    steps:
+    - start 0x82000000, size 4567, alignment 8; xác nhận hợp lệ.
+    - start 0x82000001, size 4567, alignment 8; xác nhận từ chối vì alignment.
+    - start 0x84000000, size 0; xác nhận từ chối vì kích thước 0.
+    - start 0xFFFFF000, size 0x2000; xác nhận từ chối vì tràn 32 bit.
+    - start 0x8FF00000, size 0x200000 với giới hạn 0x90000000; xác nhận từ chối vì vượt DDR; lặp với giới hạn 0x100000000
+      thì hợp lệ.
+    - start 0x81E00000, size 0x100000 khi Kernel chiếm tới 0x81EB9C00; xác nhận từ chối vì chồng lấn.
+    - start 0x81EBA000, size 0x100000; xác nhận hợp lệ vì nằm sau Kernel và trước 0x82000000.
+    expected: Vector hợp lệ trả 0; alignment sai, size 0, tràn, vượt DDR và chồng lấn trả mã lỗi riêng; kết quả
+      vượt DDR phụ thuộc giới hạn tham số và phải được ghi kèm giới hạn dùng. Đối chiếu với UBOOT-SDD-MEM-003.
+    automation: 'MANUAL / NOT RUN: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit từ `make ut`, bảng vector, giới hạn DDR dùng, commit U-Boot. JUnit chỉ được yêu cầu
+      sau khi có test body và runner thực thi case này.
+    status: NOT RUN
+- heading: Nhóm testcase image và FIT
+  level: 2
+  role: test_cases
+  items:
+  - id: UBOOT-UT-IMG-001
+    title: Kiểm tra parser FIT từ chối header, bounds, node và property không hợp lệ
+    objective: 'Kiểm tra UBOOT-SDD-IMG-001: parser FIT mục tiêu kiểm FDT header, bounds của mỗi node images và configurations,
+      property bắt buộc trước khi dùng dữ liệu.'
+    verifies:
+    - UBOOT-SDD-IMG-001
+    env: 'U1: Host harness mock và stub'
+    precond: 'BLOCKED: UBOOT-SDD-IMG-001 là TARGET_BLOCKED: profile FIT chưa có script gọi `bootm`, chưa chốt wrapper
+      parser của dự án; boot/image-fit.c upstream chưa được ánh xạ vào DD. Khi profile FIT được chốt: harness C
+      liên kết boot/image-fit.c hoặc wrapper dự án với fixture ITB: ITB hợp lệ ký bằng tools/sovra-sign-fit.py,
+      ITB có totalsize lớn hơn buffer, ITB thiếu node images, ITB có property data-size vượt kích thước ITB, ITB
+      có hash sai.'
+    steps:
+    - Nạp ITB hợp lệ; xác nhận parser trả 0 và liệt kê đúng kernel, fdt, ramdisk.
+    - Nạp ITB có totalsize vượt buffer; xác nhận parser trả lỗi bounds trước khi đọc node.
+    - Nạp ITB thiếu node images; xác nhận lỗi cấu trúc.
+    - Nạp ITB có data-size vượt ITB; xác nhận lỗi bounds của property.
+    - Nạp ITB có hash sha256 sai; xác nhận lỗi hash và không trả địa chỉ image.
+    expected: 'ITB hợp lệ: 0 và ba image. Totalsize vượt, thiếu images, data-size vượt, hash sai: mã lỗi riêng,
+      không có địa chỉ image được trả về. Đối chiếu với UBOOT-SDD-IMG-001.'
+    automation: 'MANUAL / BLOCKED: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit, hash từng ITB fixture, output fit_check_sign, commit U-Boot. JUnit chỉ được yêu cầu
+      sau khi có test body và runner thực thi case này.
+    status: BLOCKED
+  - id: UBOOT-UT-IMG-002
+    title: Kiểm tra selector FIT chỉ chọn configuration được profile cho phép
+    objective: 'Kiểm tra UBOOT-SDD-IMG-002: selector chọn đúng configuration theo tên profile, từ chối configuration
+      không có trong allowlist hoặc không có chữ ký bắt buộc.'
+    verifies:
+    - UBOOT-SDD-IMG-002
+    env: 'U1: Host harness mock và stub'
+    precond: 'BLOCKED: UBOOT-SDD-IMG-002 là TARGET_BLOCKED: tên configuration sản phẩm và allowlist còn TBD_PRODUCT,
+      chưa có symbol selector. Khi có symbol: fixture ITB có hai configuration conf-sovra và conf-dev, một configuration
+      không ký; allowlist giả chỉ cho conf-sovra. Control DTB có public key required bằng conf.'
+    steps:
+    - Yêu cầu conf-sovra; xác nhận selector trả đúng node và chữ ký được yêu cầu kiểm.
+    - Yêu cầu conf-dev khi allowlist chỉ có conf-sovra; xác nhận từ chối.
+    - Yêu cầu configuration không ký; xác nhận từ chối vì required bằng conf.
+    - Yêu cầu tên không tồn tại; xác nhận từ chối, không rơi về configuration mặc định.
+    - ITB có default trỏ conf-dev; xác nhận selector không dùng default khi profile chỉ định conf-sovra.
+    expected: Chỉ conf-sovra được chọn; conf-dev, configuration không ký, tên không tồn tại và default ngoài allowlist
+      đều bị từ chối. Đối chiếu với UBOOT-SDD-IMG-002.
+    automation: 'MANUAL / BLOCKED: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit, hash ITB và control DTB, commit U-Boot. JUnit chỉ được yêu cầu sau khi có test body
+      và runner thực thi case này.
+    status: BLOCKED
+- heading: Nhóm testcase bảo mật và giao tiếp RoT
+  level: 2
+  role: test_cases
+  items:
+  - id: UBOOT-UT-SEC-001
+    title: Tiền kiểm RoT header và buffer
+    objective: 'Kiểm tra UBOOT-SDD-SEC-001: Kiểm ADDR1 căn 8 byte, header+key+signature nằm trong DDR, payload tại
+      signed load_address; U-Boot không tự kết luận CRC/chữ ký/rollback.'
+    verifies:
+    - UBOOT-SDD-SEC-001
+    env: 'U1: Host harness mock và stub'
+    precond: 'BLOCKED: U-Boot baseline chưa tích hợp RoT client (driver mailbox mới chạy cosim, chưa lên board);
+      RoT-FW giới hạn image KERNEL 64 KiB và window DDR của profile SOVRA chưa chứa được FIT thật, còn từ chối FIT_META
+      ở step 3; mailbox base/PMP, cache coherency, timeout, số lần thử lại chưa chốt; VERIFY_IMAGE length 4/32 còn
+      mâu thuẫn OP-13. Chưa có board evidence. Harness MMIO/clock/cache giả và vector theo hợp đồng RoT; cần symbol
+      U-Boot để thực thi.'
+    steps:
+    - Kiểm ADDR1 căn 8 byte, header+key+signature nằm trong DDR, payload tại signed load_address; U-Boot không tự
+      kết luận CRC/chữ ký/rollback.
+    - 'Header có load_address khác fit_addr, region_len + image_size tràn số hoặc chồng U-Boot, đích Kernel, FDT,
+      initramfs: trả lỗi, không gửi CMD.'
+    - 'region_len tính từ attach_public_key và public_key_size: 0x80 khi khóa trong efuse, 0xA0 khi đính kèm.'
+    - Ghi thứ tự MMIO, giá trị status/info và đường handoff trong log harness.
+    expected: U-Boot chỉ trả lỗi tiền điều kiện; lỗi header CRC, chữ ký hoặc rollback thuộc response RoT. Đối chiếu
+      với UBOOT-SDD-SEC-001.
+    automation: 'MANUAL / BLOCKED: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit, hash fixture, bảng mã lỗi, commit chứa parser khi có. JUnit chỉ được yêu cầu sau khi
+      có test body và runner thực thi case này.
+    status: BLOCKED
+  - id: UBOOT-UT-SEC-002
+    title: Register map RoT mailbox
+    objective: 'Kiểm tra UBOOT-SDD-SEC-002: Đọc/ghi 32-bit tại CMD=0x00, PARAM=0x04, ADDR1=0x08/0x0C, ADDR2=0x10/0x14,
+      CTRL=0x18, STATUS=0x1C, RDATA=0x24; base tham số.'
+    verifies:
+    - UBOOT-SDD-SEC-002
+    env: 'U1: Host harness mock và stub'
+    precond: 'BLOCKED: U-Boot baseline chưa tích hợp RoT client (driver mailbox mới chạy cosim, chưa lên board);
+      RoT-FW giới hạn image KERNEL 64 KiB và window DDR của profile SOVRA chưa chứa được FIT thật, còn từ chối FIT_META
+      ở step 3; mailbox base/PMP, cache coherency, timeout, số lần thử lại chưa chốt; VERIFY_IMAGE length 4/32 còn
+      mâu thuẫn OP-13. Chưa có board evidence. Harness MMIO/clock/cache giả và vector theo hợp đồng RoT; cần symbol
+      U-Boot để thực thi.'
+    steps:
+    - Đọc/ghi 32-bit tại CMD=0x00, PARAM=0x04, ADDR1=0x08/0x0C, ADDR2=0x10/0x14, CTRL=0x18, STATUS=0x1C, RDATA=0x24;
+      base tham số.
+    - Ghi thứ tự MMIO, giá trị status/info và đường handoff trong log harness.
+    expected: Mọi phép truy cập đúng offset/độ rộng; quyền S-mode và base còn TBD_HW. Đối chiếu với UBOOT-SDD-SEC-002.
+    automation: 'MANUAL / BLOCKED: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit, log stub MMIO, phiên bản ICD, commit chứa driver khi có. JUnit chỉ được yêu cầu sau
+      khi có test body và runner thực thi case này.
+    status: BLOCKED
+  - id: UBOOT-UT-SEC-003
+    title: Trình tự submit
+    objective: 'Kiểm tra UBOOT-SDD-SEC-003: BUSY=0; ghi PARAM và đủ bốn nửa ADDR, barrier, CMD cuối cùng; BUSY=1
+      không ghi request.'
+    verifies:
+    - UBOOT-SDD-SEC-003
+    env: 'U1: Host harness mock và stub'
+    precond: 'BLOCKED: U-Boot baseline chưa tích hợp RoT client (driver mailbox mới chạy cosim, chưa lên board);
+      RoT-FW giới hạn image KERNEL 64 KiB và window DDR của profile SOVRA chưa chứa được FIT thật, còn từ chối FIT_META
+      ở step 3; mailbox base/PMP, cache coherency, timeout, số lần thử lại chưa chốt; VERIFY_IMAGE length 4/32 còn
+      mâu thuẫn OP-13. Chưa có board evidence. Harness MMIO/clock/cache giả và vector theo hợp đồng RoT; cần symbol
+      U-Boot để thực thi.'
+    steps:
+    - BUSY=0; ghi PARAM và đủ bốn nửa ADDR, barrier, CMD cuối cùng; BUSY=1 không ghi request.
+    - Ghi thứ tự MMIO, giá trị status/info và đường handoff trong log harness.
+    expected: CMD[19:16]=1 và IRQ_EN=0; không ghi request khi BUSY. Đối chiếu với UBOOT-SDD-SEC-003.
+    automation: 'MANUAL / BLOCKED: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit, log stub MMIO theo thứ tự, commit chứa client khi có. JUnit chỉ được yêu cầu sau khi
+      có test body và runner thực thi case này.
+    status: BLOCKED
+  - id: UBOOT-UT-SEC-004
+    title: Mã hóa VERIFY_IMAGE
+    objective: 'Kiểm tra UBOOT-SDD-SEC-004: Gửi opcode 0x0101, START=0, core_id=0xFF, ADDR1=header+signature căn
+      8 byte, ADDR2=0.'
+    verifies:
+    - UBOOT-SDD-SEC-004
+    env: 'U1: Host harness mock và stub'
+    precond: 'BLOCKED: U-Boot baseline chưa tích hợp RoT client (driver mailbox mới chạy cosim, chưa lên board);
+      RoT-FW giới hạn image KERNEL 64 KiB và window DDR của profile SOVRA chưa chứa được FIT thật, còn từ chối FIT_META
+      ở step 3; mailbox base/PMP, cache coherency, timeout, số lần thử lại chưa chốt; VERIFY_IMAGE length 4/32 còn
+      mâu thuẫn OP-13. Chưa có board evidence. Harness MMIO/clock/cache giả và vector theo hợp đồng RoT; cần symbol
+      U-Boot để thực thi.'
+    steps:
+    - Gửi opcode 0x0101, START=0, core_id=0xFF, ADDR1=header+signature căn 8 byte, ADDR2=0.
+    - Ghi thứ tự MMIO, giá trị status/info và đường handoff trong log harness.
+    expected: Không gửi size/algorithm/request ID trên wire; RoT tự đọc chúng từ header. Đối chiếu với UBOOT-SDD-SEC-004.
+    automation: 'MANUAL / BLOCKED: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit, log stub MMIO, phiên bản ICD, commit chứa client khi có. JUnit chỉ được yêu cầu sau
+      khi có test body và runner thực thi case này.
+    status: BLOCKED
+  - id: UBOOT-UT-SEC-005
+    title: Đọc response và ACK
+    objective: 'Kiểm tra UBOOT-SDD-SEC-005: RSP_READY=1; kiểm STATUS snapshot và RSP_LEN=4; đọc info rồi ACK ngay
+      cả khi lỗi/length sai.'
+    verifies:
+    - UBOOT-SDD-SEC-005
+    env: 'U1: Host harness mock và stub'
+    precond: 'BLOCKED: U-Boot baseline chưa tích hợp RoT client (driver mailbox mới chạy cosim, chưa lên board);
+      RoT-FW giới hạn image KERNEL 64 KiB và window DDR của profile SOVRA chưa chứa được FIT thật, còn từ chối FIT_META
+      ở step 3; mailbox base/PMP, cache coherency, timeout, số lần thử lại chưa chốt; VERIFY_IMAGE length 4/32 còn
+      mâu thuẫn OP-13. Chưa có board evidence. Harness MMIO/clock/cache giả và vector theo hợp đồng RoT; cần symbol
+      U-Boot để thực thi.'
+    steps:
+    - RSP_READY=1; kiểm STATUS snapshot và RSP_LEN=4; đọc info rồi ACK ngay cả khi lỗi/length sai.
+    - 'Response lỗi: dòng log có STATUS, ERR_CAT, info và nhóm lỗi firmware, cách gọi hoặc phía RoT theo bảng phân
+      loại của DD.'
+    - Ghi thứ tự MMIO, giá trị status/info và đường handoff trong log harness.
+    expected: Chỉ ERROR/ERR_CAT/WR_REJECT/info đều 0 và length đúng mới PASS. Đối chiếu với UBOOT-SDD-SEC-005.
+    automation: 'MANUAL / BLOCKED: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit, log stub, phiên bản ICD, commit chứa client khi có. JUnit chỉ được yêu cầu sau khi
+      có test body và runner thực thi case này.
+    status: BLOCKED
+  - id: UBOOT-UT-SEC-006
+    title: Polling completion
+    objective: 'Kiểm tra UBOOT-SDD-SEC-006: RSP_LEN>0 nhưng RSP_READY=0 phải chờ; RSP_READY=1 mới đọc RDATA; BUSY
+      giữ đến ACK.'
+    verifies:
+    - UBOOT-SDD-SEC-006
+    env: 'U1: Host harness mock và stub'
+    precond: 'BLOCKED: U-Boot baseline chưa tích hợp RoT client (driver mailbox mới chạy cosim, chưa lên board);
+      RoT-FW giới hạn image KERNEL 64 KiB và window DDR của profile SOVRA chưa chứa được FIT thật, còn từ chối FIT_META
+      ở step 3; mailbox base/PMP, cache coherency, timeout, số lần thử lại chưa chốt; VERIFY_IMAGE length 4/32 còn
+      mâu thuẫn OP-13. Chưa có board evidence. Harness MMIO/clock/cache giả và vector theo hợp đồng RoT; cần symbol
+      U-Boot để thực thi.'
+    steps:
+    - RSP_LEN>0 nhưng RSP_READY=0 phải chờ; RSP_READY=1 mới đọc RDATA; BUSY giữ đến ACK.
+    - Ghi thứ tự MMIO, giá trị status/info và đường handoff trong log harness.
+    expected: Không dùng WFI/IRQ; không xóa response cũ bằng CMD mới. Đối chiếu với UBOOT-SDD-SEC-006.
+    automation: 'MANUAL / BLOCKED: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit, log stub, commit chứa client khi có. JUnit chỉ được yêu cầu sau khi có test body và
+      runner thực thi case này.
+    status: BLOCKED
+  - id: UBOOT-UT-SEC-007
+    title: Timeout và tranh chấp abort
+    objective: 'Kiểm tra UBOOT-SDD-SEC-007: Timeout trước CMD không gửi; sau CMD gửi ABORT; response cùng lúc được
+      bỏ, ACK, chờ IDLE.'
+    verifies:
+    - UBOOT-SDD-SEC-007
+    env: 'U1: Host harness mock và stub'
+    precond: 'BLOCKED: U-Boot baseline chưa tích hợp RoT client (driver mailbox mới chạy cosim, chưa lên board);
+      RoT-FW giới hạn image KERNEL 64 KiB và window DDR của profile SOVRA chưa chứa được FIT thật, còn từ chối FIT_META
+      ở step 3; mailbox base/PMP, cache coherency, timeout, số lần thử lại chưa chốt; VERIFY_IMAGE length 4/32 còn
+      mâu thuẫn OP-13. Chưa có board evidence. Harness MMIO/clock/cache giả và vector theo hợp đồng RoT; cần symbol
+      U-Boot để thực thi.'
+    steps:
+    - Timeout trước CMD không gửi; sau CMD gửi ABORT; response cùng lúc được bỏ, ACK, chờ IDLE.
+    - Ghi thứ tự MMIO, giá trị status/info và đường handoff trong log harness.
+    expected: Cả hai timeout đều DENY; race là đề xuất chờ RoT chốt. Đối chiếu với UBOOT-SDD-SEC-007.
+    automation: 'MANUAL / BLOCKED: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit, log stub thời gian và MMIO, giá trị timeout dùng, commit chứa client khi có. JUnit
+      chỉ được yêu cầu sau khi có test body và runner thực thi case này.
+    status: BLOCKED
+  - id: UBOOT-UT-SEC-008
+    title: Cache và DMA visibility
+    objective: 'Kiểm tra UBOOT-SDD-SEC-008: Clean cả header+signature và payload rồi barrier trước CMD; negative
+      no-op flush không được nhận là pass.'
+    verifies:
+    - UBOOT-SDD-SEC-008
+    env: 'U1: Host harness mock và stub'
+    precond: 'BLOCKED: U-Boot baseline chưa tích hợp RoT client (driver mailbox mới chạy cosim, chưa lên board);
+      RoT-FW giới hạn image KERNEL 64 KiB và window DDR của profile SOVRA chưa chứa được FIT thật, còn từ chối FIT_META
+      ở step 3; mailbox base/PMP, cache coherency, timeout, số lần thử lại chưa chốt; VERIFY_IMAGE length 4/32 còn
+      mâu thuẫn OP-13. Chưa có board evidence. Harness MMIO/clock/cache giả và vector theo hợp đồng RoT; cần symbol
+      U-Boot để thực thi.'
+    steps:
+    - Clean cả header+signature và payload rồi barrier trước CMD; negative no-op flush không được nhận là pass.
+    - 'Sau PASS tới khi `bootm` copy xong: harness ghi nhận mọi lần ghi vào vùng FIT; số lần ghi phải bằng 0.'
+    - Ghi thứ tự MMIO, giá trị status/info và đường handoff trong log harness.
+    expected: RoT DMA phải thấy đúng bytes; coherent path hoặc flush thật cần bằng chứng. Đối chiếu với UBOOT-SDD-SEC-008.
+    automation: 'MANUAL / BLOCKED: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit, log stub theo thứ tự, commit chứa client khi có. JUnit chỉ được yêu cầu sau khi có
+      test body và runner thực thi case này.
+    status: BLOCKED
+  - id: UBOOT-UT-SEC-009
+    title: Verdict cùng giao dịch
+    objective: 'Kiểm tra UBOOT-SDD-SEC-009: Chỉ nhận response trong chu kỳ IDLE, BUSY, RSP_READY, ACK, IDLE; status
+      sạch và buffer chưa đổi.'
+    verifies:
+    - UBOOT-SDD-SEC-009
+    env: 'U1: Host harness mock và stub'
+    precond: 'BLOCKED: U-Boot baseline chưa tích hợp RoT client (driver mailbox mới chạy cosim, chưa lên board);
+      RoT-FW giới hạn image KERNEL 64 KiB và window DDR của profile SOVRA chưa chứa được FIT thật, còn từ chối FIT_META
+      ở step 3; mailbox base/PMP, cache coherency, timeout, số lần thử lại chưa chốt; VERIFY_IMAGE length 4/32 còn
+      mâu thuẫn OP-13. Chưa có board evidence. Harness MMIO/clock/cache giả và vector theo hợp đồng RoT; cần symbol
+      U-Boot để thực thi.'
+    steps:
+    - Chỉ nhận response trong chu kỳ IDLE, BUSY, RSP_READY, ACK, IDLE; status sạch và buffer chưa đổi.
+    - Ghi thứ tự MMIO, giá trị status/info và đường handoff trong log harness.
+    expected: Không có request ID; mọi kết quả khác đều DENY. Đối chiếu với UBOOT-SDD-SEC-009.
+    automation: 'MANUAL / BLOCKED: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit, log stub, commit chứa gate khi có. JUnit chỉ được yêu cầu sau khi có test body và
+      runner thực thi case này.
+    status: BLOCKED
+  - id: UBOOT-UT-SEC-010
+    title: Dừng sau lỗi bảo mật
+    objective: 'Kiểm tra UBOOT-SDD-SEC-010: Lỗi chữ ký, rollback, length hoặc timeout đều không gọi booti/bootm
+      và không fallback raw.'
+    verifies:
+    - UBOOT-SDD-SEC-010
+    env: 'U1: Host harness mock và stub'
+    precond: 'BLOCKED: U-Boot baseline chưa tích hợp RoT client (driver mailbox mới chạy cosim, chưa lên board);
+      RoT-FW giới hạn image KERNEL 64 KiB và window DDR của profile SOVRA chưa chứa được FIT thật, còn từ chối FIT_META
+      ở step 3; mailbox base/PMP, cache coherency, timeout, số lần thử lại chưa chốt; VERIFY_IMAGE length 4/32 còn
+      mâu thuẫn OP-13. Chưa có board evidence. Harness MMIO/clock/cache giả và vector theo hợp đồng RoT; cần symbol
+      U-Boot để thực thi.'
+    steps:
+    - Lỗi chữ ký, rollback, length hoặc timeout đều không gọi booti/bootm và không fallback raw.
+    - 'Policy thử lại N lần (mặc định 0): mỗi lần thử nạp lại cùng file từ QSPI và gửi VERIFY_IMAGE mới; hết N lần
+      thì dừng, không chọn image khác hay raw `booti`.'
+    - Ghi thứ tự MMIO, giá trị status/info và đường handoff trong log harness.
+    expected: Mọi lỗi security dừng boot, không dùng verdict cũ. Đối chiếu với UBOOT-SDD-SEC-010.
+    automation: 'MANUAL / BLOCKED: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit, dump bộ nhớ trạng thái, commit chứa gate khi có. JUnit chỉ được yêu cầu sau khi có
+      test body và runner thực thi case này.
+    status: BLOCKED
+  - id: UBOOT-UT-SEC-011
+    title: Thứ tự report, version và boot state
+    objective: 'Kiểm tra UBOOT-SDD-SEC-011: REPORT_STAGE_COMPLETE là giao dịch đầu tiên; sau đó GET_VERSION và GET_BOOT_STATE
+      kiểm protocol=1, VERIFY_IMAGE bit0, RSP_LEN=20, profile_id và next_step trước verify.'
+    verifies:
+    - UBOOT-SDD-SEC-011
+    env: 'U1: Host harness mock và stub'
+    precond: 'BLOCKED: U-Boot baseline chưa tích hợp RoT client (driver mailbox mới chạy cosim, chưa lên board);
+      RoT-FW giới hạn image KERNEL 64 KiB và window DDR của profile SOVRA chưa chứa được FIT thật, còn từ chối FIT_META
+      ở step 3; mailbox base/PMP, cache coherency, timeout, số lần thử lại chưa chốt; VERIFY_IMAGE length 4/32 còn
+      mâu thuẫn OP-13. Chưa có board evidence. Harness MMIO/clock/cache giả và vector theo hợp đồng RoT; cần symbol
+      U-Boot để thực thi.'
+    steps:
+    - REPORT_STAGE_COMPLETE là giao dịch đầu tiên; sau đó GET_VERSION và GET_BOOT_STATE kiểm protocol=1, VERIFY_IMAGE
+      bit0, RSP_LEN=20, profile_id và next_step trước verify.
+    - Ghi thứ tự MMIO, giá trị status/info và đường handoff trong log harness.
+    expected: Report lỗi hoặc protocol/capability/profile không khớp chặn boot; FIT_BUNDLE bit4 hiện không được
+      quảng bá. Đối chiếu với UBOOT-SDD-SEC-011.
+    automation: 'MANUAL / BLOCKED: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit, log stub, phiên bản ICD, commit chứa client khi có. JUnit chỉ được yêu cầu sau khi
+      có test body và runner thực thi case này.
+    status: BLOCKED
+  - id: UBOOT-UT-SEC-012
+    title: Mã hóa report stage
+    objective: 'Kiểm tra UBOOT-SDD-SEC-011: Opcode 0x0105; PARAM[7:0]=step từ profile RoT-FW; ADDR1=ADDR2=0.'
+    verifies:
+    - UBOOT-SDD-SEC-011
+    env: 'U1: Host harness mock và stub'
+    precond: 'BLOCKED: U-Boot baseline chưa tích hợp RoT client (driver mailbox mới chạy cosim, chưa lên board);
+      RoT-FW giới hạn image KERNEL 64 KiB và window DDR của profile SOVRA chưa chứa được FIT thật, còn từ chối FIT_META
+      ở step 3; mailbox base/PMP, cache coherency, timeout, số lần thử lại chưa chốt; VERIFY_IMAGE length 4/32 còn
+      mâu thuẫn OP-13. Chưa có board evidence. Harness MMIO/clock/cache giả và vector theo hợp đồng RoT; cần symbol
+      U-Boot để thực thi.'
+    steps:
+    - Opcode 0x0105; PARAM[7:0]=step từ profile RoT-FW; ADDR1=ADDR2=0.
+    - Ghi thứ tự MMIO, giá trị status/info và đường handoff trong log harness.
+    expected: Không có payload trạng thái; không hardcode step2 từ ví dụ profile khác. Đối chiếu với UBOOT-SDD-SEC-011.
+    automation: 'MANUAL / BLOCKED: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit, dump thanh ghi, phiên bản ICD, commit chứa client khi có. JUnit chỉ được yêu cầu sau
+      khi có test body và runner thực thi case này.
+    status: BLOCKED
+  - id: UBOOT-UT-SEC-013
+    title: Response report stage
+    objective: 'Kiểm tra UBOOT-SDD-SEC-011: RSP_READY=1, length=4, status sạch, info=0, ACK rồi mới cho phép giao
+      dịch kế.'
+    verifies:
+    - UBOOT-SDD-SEC-011
+    env: 'U1: Host harness mock và stub'
+    precond: 'BLOCKED: U-Boot baseline chưa tích hợp RoT client (driver mailbox mới chạy cosim, chưa lên board);
+      RoT-FW giới hạn image KERNEL 64 KiB và window DDR của profile SOVRA chưa chứa được FIT thật, còn từ chối FIT_META
+      ở step 3; mailbox base/PMP, cache coherency, timeout, số lần thử lại chưa chốt; VERIFY_IMAGE length 4/32 còn
+      mâu thuẫn OP-13. Chưa có board evidence. Harness MMIO/clock/cache giả và vector theo hợp đồng RoT; cần symbol
+      U-Boot để thực thi.'
+    steps:
+    - RSP_READY=1, length=4, status sạch, info=0, ACK rồi mới cho phép giao dịch kế.
+    - Ghi thứ tự MMIO, giá trị status/info và đường handoff trong log harness.
+    expected: INVALID_STATE/report trùng hoặc malformed response đều dừng. Đối chiếu với UBOOT-SDD-SEC-011.
+    automation: 'MANUAL / BLOCKED: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit, log stub, commit chứa client khi có. JUnit chỉ được yêu cầu sau khi có test body và
+      runner thực thi case này.
+    status: BLOCKED
+  - id: UBOOT-UT-SEC-014
+    title: Timeout report stage
+    objective: 'Kiểm tra UBOOT-SDD-SEC-011: Timeout trước/sau CMD, ABORT và response đến cùng lúc; không bỏ qua
+      lỗi vì đang development.'
+    verifies:
+    - UBOOT-SDD-SEC-011
+    env: 'U1: Host harness mock và stub'
+    precond: 'BLOCKED: U-Boot baseline chưa tích hợp RoT client (driver mailbox mới chạy cosim, chưa lên board);
+      RoT-FW giới hạn image KERNEL 64 KiB và window DDR của profile SOVRA chưa chứa được FIT thật, còn từ chối FIT_META
+      ở step 3; mailbox base/PMP, cache coherency, timeout, số lần thử lại chưa chốt; VERIFY_IMAGE length 4/32 còn
+      mâu thuẫn OP-13. Chưa có board evidence. Harness MMIO/clock/cache giả và vector theo hợp đồng RoT; cần symbol
+      U-Boot để thực thi.'
+    steps:
+    - Timeout trước/sau CMD, ABORT và response đến cùng lúc; không bỏ qua lỗi vì đang development.
+    - Ghi thứ tự MMIO, giá trị status/info và đường handoff trong log harness.
+    expected: Timeout/busy dừng secure boot; giá trị timeout còn TBD_PRODUCT. Đối chiếu với UBOOT-SDD-SEC-011.
+    automation: 'MANUAL / BLOCKED: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit, log stub thời gian, bảng chính sách dùng, commit chứa client khi có. JUnit chỉ được
+      yêu cầu sau khi có test body và runner thực thi case này.
+    status: BLOCKED
+  - id: UBOOT-UT-SEC-015
+    title: Không fallback sau lỗi report và verify
+    objective: 'Kiểm tra UBOOT-SDD-SEC-011: Stub booti/bootm đếm lời gọi khi report hoặc verify thất bại.'
+    verifies:
+    - UBOOT-SDD-SEC-011
+    env: 'U1: Host harness mock và stub'
+    precond: 'BLOCKED: U-Boot baseline chưa tích hợp RoT client (driver mailbox mới chạy cosim, chưa lên board);
+      RoT-FW giới hạn image KERNEL 64 KiB và window DDR của profile SOVRA chưa chứa được FIT thật, còn từ chối FIT_META
+      ở step 3; mailbox base/PMP, cache coherency, timeout, số lần thử lại chưa chốt; VERIFY_IMAGE length 4/32 còn
+      mâu thuẫn OP-13. Chưa có board evidence. Harness MMIO/clock/cache giả và vector theo hợp đồng RoT; cần symbol
+      U-Boot để thực thi.'
+    steps:
+    - Stub booti/bootm đếm lời gọi khi report hoặc verify thất bại.
+    - Ghi thứ tự MMIO, giá trị status/info và đường handoff trong log harness.
+    expected: Hai stub không được gọi sau lỗi; raw fallback bị cấm. Đối chiếu với UBOOT-SDD-SEC-011.
+    automation: 'MANUAL / BLOCKED: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit, log stub, commit chứa gate khi có. JUnit chỉ được yêu cầu sau khi có test body và
+      runner thực thi case này.
+    status: BLOCKED
+- heading: Nhóm testcase xử lý lỗi
+  level: 2
+  role: test_cases
+  items:
+  - id: UBOOT-UT-ERR-001
+    title: Kiểm tra chuẩn hoá lỗi probe và đọc boot source kèm source và operation
+    objective: 'Kiểm tra UBOOT-SDD-ERR-001: lỗi probe hoặc đọc của boot source được chuẩn hoá thành bản ghi gồm
+      source, operation và mã lỗi; dữ liệu đọc lỗi không được dùng tiếp.'
+    verifies:
+    - UBOOT-SDD-ERR-001
+    env: 'U1: Host harness mock và stub'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Harness Python mô phỏng nhánh lỗi của `check_dtb` và `check_kernel`
+      trong baseline và hàm chuẩn hoá lỗi theo thiết kế (symbol TBD). Vector: FDT không hợp lệ tại 0xc0500000, Image
+      không có magic tại 0xc0600000, lỗi đọc giả từ stub flash.'
+    steps:
+    - Mô phỏng `check_dtb` với FDT lỗi; xác nhận `boot_errmsg` bằng no_valid_dtb_at_0xc0500000.
+    - Mô phỏng `check_kernel` với magic sai; xác nhận `boot_errmsg` bằng no_riscv_image_at_0xc0600000.
+    - Gọi hàm chuẩn hoá với lỗi đọc flash giả; xác nhận bản ghi có source bằng qspi, operation bằng read và mã lỗi
+      khác 0.
+    - Xác nhận sau mỗi lỗi, cờ dữ liệu hợp lệ của artifact là false và không có lệnh `cp.b` được mô phỏng.
+    - Gọi hàm chuẩn hoá với mã lỗi không có trong bảng; xác nhận bản ghi dùng nhóm lỗi không xác định, không bị
+      bỏ qua.
+    expected: Hai token baseline đúng theo địa chỉ; bản ghi chuẩn hoá có đủ source, operation, mã; không `cp.b`
+      sau lỗi; mã lạ vẫn được ghi. Đối chiếu với UBOOT-SDD-ERR-001.
+    automation: 'MANUAL / NOT RUN: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit từ `make ut`, log mô phỏng, commit U-Boot. JUnit chỉ được yêu cầu sau khi có test body
+      và runner thực thi case này.
+    status: NOT RUN
+  - id: UBOOT-UT-ERR-002
+    title: Kiểm tra phân loại lỗi image gồm magic, parse, size, range, overlap, hash và chữ ký
+    objective: 'Kiểm tra UBOOT-SDD-ERR-002: lỗi image được phân loại đúng nhóm và mỗi nhóm dừng trước handoff với
+      nguyên nhân phân tích được.'
+    verifies:
+    - UBOOT-SDD-ERR-002
+    env: 'U1: Host harness mock và stub'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Harness Python với hàm phân loại theo thiết kế (symbol TBD) và
+      vector: magic sai, DTB không parse được, kernel_size 0, khoảng vượt DDR, chồng lấn với fdt_addr_r, hash sai
+      (FIT), chữ ký sai (FIT). Hai vector FIT chỉ chạy khi profile FIT được chốt.'
+    steps:
+    - Magic 0x00000000 tại cộng 0x38; xác nhận nhóm magic.
+    - DTB có magic 0x00000000; xác nhận nhóm parse và token no_valid_dtb_at_0xc0500000 trong mô phỏng baseline.
+    - kernel_size 0; xác nhận nhóm size.
+    - ramdisk_addr_r cộng rootfs_size vượt giới hạn DDR tham số; xác nhận nhóm range.
+    - kernel end 0x82000000 chạm fdt_addr_r; xác nhận nhóm overlap.
+    - FIT hash sai và chữ ký sai; xác nhận hai nhóm riêng khi profile FIT có.
+    - Với mọi vector, xác nhận cờ cho phép handoff là false.
+    expected: Mỗi vector vào đúng nhóm, token baseline đúng với hai nhóm đầu, handoff bị chặn ở mọi vector; hai
+      nhóm FIT ghi chờ profile. Đối chiếu với UBOOT-SDD-ERR-002.
+    automation: 'MANUAL / NOT RUN: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit từ `make ut`, bảng vector và nhóm, commit U-Boot. JUnit chỉ được yêu cầu sau khi có
+      test body và runner thực thi case này.
+    status: NOT RUN
+  - id: UBOOT-UT-ERR-003
+    title: Kiểm tra source path ghi lý do lỗi ổn định trước khi in console
+    objective: 'Kiểm tra hàm ánh xạ error code sang thông tin boot log. Phạm vi tự động hóa host: Kiểm tra source
+      path ghi lý do lỗi ổn định trước khi in console.'
+    verifies:
+    - UBOOT-SDD-ERR-003
+    env: 'U2: Source contract; Python host harness, checkout U-Boot chỉ đọc.'
+    precond: 'AUTOMATED_HOST: đặt UBOOT_SOURCE_ROOT tới đúng checkout U-Boot; ghi commit và dirty state. PASS không
+      thay thế build, board runtime, flash persistence hoặc Linux boot evidence.'
+    status: AUTOMATED_HOST
+    steps:
+    - Đọc các nhánh lỗi trong board Environment.
+    - Xác nhận DTB/Image/initramfs/booti failure đặt `boot_errmsg` riêng biệt.
+    - Xác nhận `boot_fail` in prefix lỗi cùng `boot_errmsg` và trả false.
+    expected: Chỉ bốn nhánh FDT, Image magic, initrd metadata và booti_returned có token riêng được kiểm tĩnh; boot_fail
+      in biến boot_errmsg rồi trả false. Lỗi lệnh trung gian còn có thể in token rỗng, nên test này không chứng
+      minh mọi lỗi đều chẩn đoán được. Đối chiếu với UBOOT-SDD-ERR-003.
+    automation: tests/run_unit_tests.py; CI chạy qua make ut
+    evidence_required: JUnit XML và JSON summary từ `python3 tests/run_unit_tests.py`; source root, commit, dirty
+      state, thời gian chạy và assertion failure nếu có.
+  - id: UBOOT-UT-ERR-004
+    title: Kiểm tra nhánh raw QSPI fail-closed khi điều kiện bắt buộc không đạt
+    objective: 'Kiểm tra logic xử lý retry và fallback theo boot policy. Phạm vi tự động hóa host: Kiểm tra nhánh
+      raw QSPI fail-closed khi điều kiện bắt buộc không đạt.'
+    verifies:
+    - UBOOT-SDD-ERR-004
+    env: 'U2: Source contract; Python host harness, checkout U-Boot chỉ đọc.'
+    precond: 'AUTOMATED_HOST: đặt UBOOT_SOURCE_ROOT tới đúng checkout U-Boot; ghi commit và dirty state. PASS không
+      thay thế build, board runtime, flash persistence hoặc Linux boot evidence.'
+    status: AUTOMATED_HOST
+    steps:
+    - Phân tích chuỗi điều kiện trong `boot_qspi`.
+    - Xác nhận chỉ gọi `booti` sau mọi check/copy và khi `booti` trả về thì ghi lỗi.
+    - Xác nhận cuối nhánh luôn gọi `boot_fail` trả false, không tự chuyển nguồn ngoài policy.
+    expected: Lỗi check/copy/handoff giữ quyền ở U-Boot và kết thúc false; không có fallback ngầm trong `boot_qspi`.
+      Đối chiếu với UBOOT-SDD-ERR-004.
+    automation: tests/run_unit_tests.py; CI chạy qua make ut
+    evidence_required: JUnit XML và JSON summary từ `python3 tests/run_unit_tests.py`; source root, commit, dirty
+      state, thời gian chạy và assertion failure nếu có.
+  - id: UBOOT-UT-ERR-006
+    title: Kiểm logic recovery khi hết nguồn
+    objective: Kiểm recovery_dispatch giữ thứ tự nguồn, nguyên nhân từng nguồn và không handoff khi toàn bộ nguồn
+      lỗi.
+    verifies:
+    - UBOOT-SDD-ERR-005
+    env: 'U1: Host harness mock và stub'
+    precond: 'BLOCKED: Recovery target và symbol TBD_PRODUCT. Mock boot sources theo allowlist và recovery callback.'
+    steps:
+    - Cho từng nguồn lỗi khác nhau, kiểm thứ tự và nguyên nhân.
+    - Hết nguồn thì kiểm recovery callback được gọi đúng một lần và không handoff.
+    expected: Đủ nguyên nhân, không thử ngoài allowlist, không handoff image lỗi. Đối chiếu với UBOOT-SDD-ERR-005.
+    automation: 'MANUAL / BLOCKED: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit, mock call trace JUnit chỉ được yêu cầu sau khi có test body và runner thực thi case
+      này.
+    status: BLOCKED
+  - id: UBOOT-UT-ERR-005
+    title: Kiểm tra nhánh dừng boot khi gặp lỗi bảo mật hoặc lỗi không thể phục hồi
+    objective: 'Kiểm tra UBOOT-SDD-ERR-004 ở khía cạnh bảo mật: bảng quyết định lỗi chọn dừng cho lỗi bảo mật và
+      lỗi không phục hồi, không retry và không fallback dù bảng có mục fallback.'
+    verifies:
+    - UBOOT-SDD-ERR-005
+    env: 'U1: Host harness mock và stub'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Harness Python đọc `boot_fail` và `boot_qspi` của baseline để xác
+      nhận không có retry hay fallback ngầm, và mô phỏng bảng quyết định theo thiết kế (symbol TBD). Nhóm lỗi bảo
+      mật chưa có trong baseline; danh mục lỗi không phục hồi còn TBD_PRODUCT.'
+    steps:
+    - Phân tích `boot_qspi`; xác nhận mọi nhánh lỗi kết thúc bằng `run boot_fail` và không có lệnh thử lại nguồn
+      khác.
+    - Mô phỏng lỗi nhóm source (no_valid_dtb_at_0xc0500000); xác nhận bảng cho phép retry hữu hạn hoặc dừng theo
+      cấu hình giả, không fallback ngoài allowlist.
+    - Mô phỏng lỗi nhóm bảo mật (chữ ký sai); xác nhận quyết định là dừng, retry bằng 0, fallback bị cấm.
+    - Mô phỏng lỗi không phục hồi (booti_returned); xác nhận quyết định dừng và `boot_fail` được gọi.
+    - Bảng có mục fallback raw cho nhóm bảo mật; xác nhận hàm từ chối cấu hình này khi nạp bảng.
+    expected: 'Baseline: mọi nhánh lỗi tới `boot_fail`, không retry ngầm. Mô phỏng: lỗi bảo mật và không phục hồi
+      luôn dừng; cấu hình fallback cho nhóm bảo mật bị từ chối. Đối chiếu với UBOOT-SDD-ERR-005.'
+    automation: 'MANUAL / NOT RUN: chưa có runner thực thi case này trong make ut'
+    evidence_required: JUnit từ `make ut`, trích env, bảng quyết định dùng, commit U-Boot. JUnit chỉ được yêu cầu
+      sau khi có test body và runner thực thi case này.
+    status: NOT RUN
+- heading: Đối chiếu thiết kế và kiểm thử
+  role: allocation
+  body:
+  - allocation:
+      of: DD
+      by: UT
+      field: verifies
+      caption: Liên kết DD đến UT
+      cols:
+      - UBOOT-SDD
+      - Tên
+      - UBOOT-UT
+      widths:
+      - 4.0
+      - 6.2
+      - 6.3
+      all: true
+- heading: Thuật ngữ và viết tắt
+  role: glossary
+  body:
+  - glossary: auto

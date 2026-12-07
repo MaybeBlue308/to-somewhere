@@ -1,0 +1,101 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" compressed="false" agent="STD-FLOWCHART-01 v1.3">
+  <diagram id="s3_9" name="s3_9">
+    <mxGraphModel dx="1000" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="820" pageHeight="432" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <object id="g_rot" label="RoT-FW" flowType="group">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=16;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#000000;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontFamily=Arial;fontSize=14;fontStyle=1;fontColor=#000000;" vertex="1" parent="1">
+            <mxGeometry x="600" y="10" width="180" height="382" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="g_ub" label="U-Boot, S-mode" flowType="group">
+          <mxCell style="rounded=1;absoluteArcSize=1;arcSize=16;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#000000;strokeWidth=1.5;verticalAlign=top;align=left;spacingLeft=10;spacingTop=4;fontFamily=Arial;fontSize=14;fontStyle=1;fontColor=#000000;" vertex="1" parent="1">
+            <mxGeometry x="20" y="10" width="200" height="382" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="loader" label="Image Loader&lt;br&gt;nạp FIT đã ký" flowType="block">
+          <mxCell style="whiteSpace=wrap;html=1;shadow=0;glass=0;fontFamily=Arial;fontSize=14;fontStyle=1;strokeColor=#000000;strokeWidth=1.5;align=center;verticalAlign=middle;shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=16;fillColor=#FFF2CC;fontColor=#7F6000;dashed=1;dashPattern=6 4;" vertex="1" parent="1">
+            <mxGeometry x="35" y="52" width="170" height="56" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="gate" label="Security Gate&lt;br&gt;PASS mới bootm" flowType="block">
+          <mxCell style="whiteSpace=wrap;html=1;shadow=0;glass=0;fontFamily=Arial;fontSize=14;fontStyle=1;strokeColor=#000000;strokeWidth=1.5;align=center;verticalAlign=middle;shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=16;fillColor=#FFF2CC;fontColor=#7F6000;dashed=1;dashPattern=6 4;" vertex="1" parent="1">
+            <mxGeometry x="35" y="142" width="170" height="56" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="bsc" label="Boot Service&lt;br&gt;Client" flowType="block">
+          <mxCell style="whiteSpace=wrap;html=1;shadow=0;glass=0;fontFamily=Arial;fontSize=14;fontStyle=1;strokeColor=#000000;strokeWidth=1.5;align=center;verticalAlign=middle;shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=16;fillColor=#FFF2CC;fontColor=#7F6000;dashed=1;dashPattern=6 4;" vertex="1" parent="1">
+            <mxGeometry x="35" y="232" width="170" height="56" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="mc" label="Mailbox Client&lt;br&gt;polling, timeout" flowType="block">
+          <mxCell style="whiteSpace=wrap;html=1;shadow=0;glass=0;fontFamily=Arial;fontSize=14;fontStyle=1;strokeColor=#000000;strokeWidth=1.5;align=center;verticalAlign=middle;shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=16;fillColor=#FFF2CC;fontColor=#7F6000;dashed=1;dashPattern=6 4;" vertex="1" parent="1">
+            <mxGeometry x="35" y="322" width="170" height="56" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="ddr" label="DDR dùng chung&lt;br&gt;header và FIT" flowType="block">
+          <mxCell style="whiteSpace=wrap;html=1;shadow=0;glass=0;fontFamily=Arial;fontSize=14;fontStyle=1;strokeColor=#000000;strokeWidth=1.5;align=center;verticalAlign=middle;shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=16;fillColor=#DAE8FC;fontColor=#1F4E79;" vertex="1" parent="1">
+            <mxGeometry x="325" y="52" width="170" height="56" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="mbx" label="Boot mailbox n = 0&lt;br&gt;thanh ghi MMIO" flowType="block">
+          <mxCell style="whiteSpace=wrap;html=1;shadow=0;glass=0;fontFamily=Arial;fontSize=14;fontStyle=1;strokeColor=#000000;strokeWidth=1.5;align=center;verticalAlign=middle;shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=16;fillColor=#DAE8FC;fontColor=#1F4E79;" vertex="1" parent="1">
+            <mxGeometry x="325" y="322" width="170" height="56" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="sec" label="sec_image&lt;br&gt;header, chữ ký" flowType="block">
+          <mxCell style="whiteSpace=wrap;html=1;shadow=0;glass=0;fontFamily=Arial;fontSize=14;fontStyle=1;strokeColor=#000000;strokeWidth=1.5;align=center;verticalAlign=middle;shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=16;fillColor=#DAE8FC;fontColor=#1F4E79;" vertex="1" parent="1">
+            <mxGeometry x="610" y="52" width="160" height="56" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="svc" label="svc_boot&lt;br&gt;verify, report" flowType="block">
+          <mxCell style="whiteSpace=wrap;html=1;shadow=0;glass=0;fontFamily=Arial;fontSize=14;fontStyle=1;strokeColor=#000000;strokeWidth=1.5;align=center;verticalAlign=middle;shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=16;fillColor=#DAE8FC;fontColor=#1F4E79;" vertex="1" parent="1">
+            <mxGeometry x="610" y="142" width="160" height="56" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="disp" label="mbx_dispatch&lt;br&gt;kiểm CMD" flowType="block">
+          <mxCell style="whiteSpace=wrap;html=1;shadow=0;glass=0;fontFamily=Arial;fontSize=14;fontStyle=1;strokeColor=#000000;strokeWidth=1.5;align=center;verticalAlign=middle;shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=16;fillColor=#DAE8FC;fontColor=#1F4E79;" vertex="1" parent="1">
+            <mxGeometry x="610" y="232" width="160" height="56" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="tr" label="mbx_transport" flowType="block">
+          <mxCell style="whiteSpace=wrap;html=1;shadow=0;glass=0;fontFamily=Arial;fontSize=14;fontStyle=1;strokeColor=#000000;strokeWidth=1.5;align=center;verticalAlign=middle;shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=16;fillColor=#DAE8FC;fontColor=#1F4E79;" vertex="1" parent="1">
+            <mxGeometry x="610" y="322" width="160" height="56" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell id="s3_9-e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;startArrow=none;" edge="1" parent="1" source="loader" target="gate">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s3_9-e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;startArrow=none;" edge="1" parent="1" source="gate" target="bsc">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s3_9-e3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;startArrow=none;" edge="1" parent="1" source="bsc" target="mc">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s3_9-e4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;startArrow=none;" edge="1" parent="1" source="tr" target="disp">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s3_9-e5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;startArrow=none;" edge="1" parent="1" source="disp" target="svc">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s3_9-e6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;startArrow=none;" edge="1" parent="1" source="svc" target="sec">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s3_9-e7" value="ghi FIT&lt;br&gt;clean cache" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;startArrow=none;align=center;verticalAlign=bottom;spacingBottom=8;" edge="1" parent="1" source="loader" target="ddr">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s3_9-e8" value="DMA đọc" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;startArrow=none;align=center;verticalAlign=bottom;spacingBottom=8;" edge="1" parent="1" source="sec" target="ddr">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s3_9-e9" value="MMIO 32-bit" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;startArrow=none;align=center;verticalAlign=bottom;spacingBottom=8;" edge="1" parent="1" source="mc" target="mbx">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s3_9-e10" value="request&lt;br&gt;response" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;startArrow=block;startFill=1;startSize=8;align=center;verticalAlign=bottom;spacingBottom=8;" edge="1" parent="1" source="mbx" target="tr">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,20 @@
+digraph QspiPath {
+  // Kiểm tra, copy và handoff trong boot_qspi; token lỗi lấy từ board Environment.
+  graph [rankdir=TB, splines=ortho, nodesep=0.5, ranksep=0.4, pad=0.2, newrank=true, bgcolor=white];
+  node [shape=box, style="rounded,filled", color="#000000", fillcolor="#DAE8FC", fontcolor="#1F4E79", penwidth=1.3, margin="0.16,0.1", width=2.9];
+  edge [color="#000000", penwidth=1.3, arrowsize=0.75, fontcolor="#000000"];
+
+  policy [label="Boot policy\nrun boot_qspi", fontname="Arial Bold"];
+  check  [label="Kiểm tra nguồn tại PS QSPI\ncheck_dtb, check_kernel\nget_rootfs_size", fontname="Arial Bold"];
+  copy   [label="Tính kích thước, cp.b sang DDR\nfdt_size, kernel_size, rootfs_size", fontname="Arial Bold"];
+  booti  [label="booti Kernel, initramfs, FDT\n0x81000000, 0x84000000, 0x82000000", fillcolor="#D5E8D4", color="#000000", fontcolor="#1E5631", fontname="Arial Bold"];
+  linux  [label="Linux", fillcolor="#D5E8D4", color="#000000", fontcolor="#1E5631", width=1.6, fontname="Arial Bold"];
+  fail   [label="boot_fail: in ERROR kèm boot_errmsg\nno_valid_dtb_at_, no_riscv_image_at_\ninitrd_size_missing_in_source_dtb\ncp.b lỗi, booti_returned\ntrả false, giữ quyền ở console", fillcolor="#FFE6CC", color="#000000", fontcolor="#A04000", width=2.9, fontname="Arial Bold"];
+
+  policy -> check -> copy -> booti -> linux;
+  check -> fail [color="#000000"];
+  copy  -> fail [color="#000000"];
+  booti -> fail [color="#000000"];
+
+  { rank=same; copy; fail; }
+}

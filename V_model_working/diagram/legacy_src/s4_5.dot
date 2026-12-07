@@ -1,0 +1,48 @@
+digraph MailboxChannelState {
+  // State machine của boot mailbox theo HDSD 4.3, kèm hành động U-Boot được phép ở từng state.
+  // Nhãn cạnh ghi bên thực hiện (U-Boot ghi, RoT ...). Nét đứt: race abort và response, hành vi RoT còn mở (OP-01, OP-07).
+  graph [rankdir=TB, splines=spline, nodesep=0.8, ranksep=0.55, pad=0.2, newrank=true, bgcolor=white];
+  node [shape=plain, fontcolor="#15324F", color="#000000"];
+  edge [color="#000000", penwidth=1.3, arrowsize=0.75, fontcolor="#000000"];
+
+  idle [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" color="#000000" bgcolor="#D5E8D4" style="rounded">
+      <tr><td><font color="#1E5631"><b>IDLE</b></font></td></tr>
+      <tr><td><font color="#1E5631"><b>BUSY 0, RSP_READY 0</b></font></td></tr>
+      <tr><td border="1" sides="t" color="#000000" align="left" balign="left"><font color="#1E5631"><b>U-Boot: ghi PARAM, ADDR1, ADDR2<br align="left"/>rồi ghi CMD sau cùng<br align="left"/></b></font></td></tr>
+    </table>>];
+  busy [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" color="#000000" bgcolor="#DAE8FC" style="rounded">
+      <tr><td><font color="#1F4E79"><b>BUSY</b></font></td></tr>
+      <tr><td><font color="#1F4E79"><b>BUSY 1, RSP_READY 0</b></font></td></tr>
+      <tr><td border="1" sides="t" color="#000000" align="left" balign="left"><font color="#1F4E79"><b>U-Boot: chỉ đọc STATUS<br align="left"/>hoặc ghi CTRL.ABORT khi timeout<br align="left"/>ghi thanh ghi khác: WR_REJECT<br align="left"/></b></font></td></tr>
+    </table>>];
+  ready [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" color="#000000" bgcolor="#FFF2CC" style="rounded">
+      <tr><td><font color="#7F6000"><b>RSP_READY</b></font></td></tr>
+      <tr><td><font color="#7F6000"><b>BUSY 1, RSP_READY 1</b></font></td></tr>
+      <tr><td border="1" sides="t" color="#000000" align="left" balign="left"><font color="#7F6000"><b>U-Boot: đọc STATUS một lần<br align="left"/>đọc RSP_LEN / 4 word RDATA<br align="left"/>ghi CTRL.RSP_ACK, kể cả lỗi<br align="left"/>ABORT ở đây bị bỏ qua<br align="left"/></b></font></td></tr>
+    </table>>];
+  abort [label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" color="#000000" bgcolor="#FFE6CC" style="rounded">
+      <tr><td><font color="#A04000"><b>ABORT_PEND</b></font></td></tr>
+      <tr><td><font color="#A04000"><b>BUSY 1, ABORT_PEND 1</b></font></td></tr>
+      <tr><td border="1" sides="t" color="#000000" align="left" balign="left"><font color="#A04000"><b>U-Boot: chờ BUSY 0 có giới hạn<br align="left"/>kết quả luôn là timeout<br align="left"/></b></font></td></tr>
+    </table>>];
+
+  hl [shape=none, width=0, height=0, label="", fontname="Arial Bold"];
+  hr [shape=none, width=0, height=0, label="", fontname="Arial Bold"];
+
+  idle -> busy [label=" U-Boot ghi CMD"];
+  busy -> ready [label=" RoT nạp response", color="#000000", fontcolor="#000000"];
+  busy -> abort [label=" U-Boot ghi ABORT", color="#000000", fontcolor="#000000"];
+  hl -> ready [dir=none];
+  idle -> hl [dir=back, label="U-Boot ghi RSP_ACK "];
+  hr -> abort [dir=none, color="#000000"];
+  idle -> hr [dir=back, label=" RoT xác nhận abort", color="#000000", fontcolor="#000000"];
+  abort -> ready [label="race: response tới trước\nTBD RoT, OP-01, OP-07", style=dashed, color="#000000", fontcolor="#000000", constraint=false];
+
+  { rank=same; hl; busy; hr; }
+  hl -> busy -> hr [style=invis];
+  { rank=same; ready; abort; }
+}

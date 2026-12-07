@@ -1,0 +1,1173 @@
+doc_type: STS
+doc_name: System-Test-Specification
+title: ĐẶC TẢ KIỂM THỬ HỆ THỐNG U-BOOT
+version: V0.1
+status: Draft
+date: '2026-11-26'
+item_fields:
+- - objective
+  - Mục tiêu
+- - verifies
+  - Kiểm chứng
+- - env
+  - Môi trường
+- - precond
+  - Điều kiện trước
+- - steps
+  - Các bước
+- - expected
+  - Kết quả mong đợi
+- - automation
+  - Cách chạy
+- - evidence_required
+  - Bằng chứng cần thu
+approvals:
+  prepared:
+    name: Nguyễn Đăng Khoa
+    date: '2026-11-26'
+  reviewed:
+    name: ''
+    date: ''
+  approved:
+    name: ''
+    date: ''
+history:
+- version: V0.1
+  date: '2026-11-26'
+  author: Nguyễn Đăng Khoa
+  change: Tạo mới tài liệu thiết kế U-boot theo chuẩn V-model
+sections:
+- heading: Giới thiệu
+  role: introduction
+  body:
+  - p: Các liên kết phân rã và tiêu chí kiểm chứng thuộc bản dự thảo và cần được review trước khi phát hành.
+  - p: Phiên bản thiết kế đang xét là U-Boot v2024.01 cho nền tảng SOVRA. Tài liệu này mô tả yêu cầu, thiết kế và
+      cách kiểm chứng; không coi các test case là kết quả đã thực thi.
+- heading: Môi trường và bằng chứng
+  role: environment
+  body:
+  - table:
+      id: st_environment
+      caption: Môi trường kiểm thử
+      cols:
+      - Mã
+      - Môi trường
+      - Thành phần
+      widths:
+      - 2.0
+      - 4.5
+      - 10.0
+      rows:
+      - - S1
+        - Board mục tiêu, artifact chuẩn
+        - Firmware nền tảng, U-Boot image, boot artifact đúng layout và UART log có timestamp; không sửa artifact.
+      - - S2
+        - Board mục tiêu, cố ý gây lỗi
+        - Như S1, có thêm artifact bị sửa, offset sai, nạp qua JTAG hoặc ngắt nguồn để tạo trường hợp lỗi; khôi
+          phục bằng reset không `saveenv`.
+      - - S3
+        - Host dry-run
+        - Công cụ kiểm artifact, FIT, log và trace trên host; không thay thế bằng chứng trên board.
+  - p: 'Mã môi trường trong bảng được dùng ở trường Môi trường của từng test case. Test specification là bản dự
+      thảo: chỉ ghi PASS khi có kết quả thực tế, verdict, cấu hình, mã định danh thiết bị và raw log. Test phụ thuộc
+      phần cứng, profile chưa chốt hoặc RoT/CSU được giữ ở trạng thái BLOCKED cho tới khi đủ điều kiện.'
+- heading: Danh mục test case
+  role: test_cases
+  body:
+  - table:
+      id: st_id_catalog
+      caption: Danh mục test case ST
+      cols:
+      - Mã
+      - Tên test case
+      - Kiểm chứng
+      - Môi trường
+      - Trạng thái
+      widths:
+      - 2.9
+      - 6.6
+      - 3.2
+      - 1.5
+      - 2.3
+      rows:
+      - - UBOOT-ST-BOOT-001
+        - Kiểm tra U-Boot nhận hart ID và con trỏ FDT từ OpenSBI rồi chạy ở S-mode
+        - UBOOT-SR-BOOT-001
+        - S2
+        - NOT RUN
+      - - UBOOT-ST-BOOT-002
+        - Kiểm tra console, Environment và driver của profile sẵn sàng trước khi đọc artifact
+        - UBOOT-SR-BOOT-002
+        - S2
+        - NOT RUN
+      - - UBOOT-ST-BOOT-003
+        - Kiểm tra U-Boot đọc DTB, Linux Image và initramfs từ các vùng PS QSPI đã định nghĩa
+        - UBOOT-SR-BOOT-003
+        - S2
+        - NOT RUN
+      - - UBOOT-ST-BOOT-004
+        - Kiểm tra U-Boot đọc boot image từ eMMC qua controller và partition đã cấu hình
+        - UBOOT-SR-BOOT-004
+        - S1
+        - BLOCKED
+      - - UBOOT-ST-BOOT-005
+        - Kiểm tra tải dữ liệu qua Ethernet chỉ trong chế độ phát triển và không là boot source
+        - UBOOT-SR-BOOT-005
+        - S1
+        - BLOCKED
+      - - UBOOT-ST-BOOT-006
+        - Kiểm tra giới hạn địa chỉ, kích thước và chồng lấn vùng DDR trước khi copy artifact
+        - UBOOT-SR-BOOT-006
+        - S2
+        - NOT RUN
+      - - UBOOT-ST-BOOT-007
+        - Kiểm tra bàn giao quyền điều khiển cho Linux bằng booti với Kernel, initramfs và FDT
+        - UBOOT-SR-BOOT-007
+        - S2
+        - NOT RUN
+      - - UBOOT-ST-BOOT-008
+        - Kiểm tra bootm trên FIT đã xác thực và booti chỉ trong profile phát triển
+        - UBOOT-SR-BOOT-008
+        - S2
+        - NOT RUN
+      - - UBOOT-ST-ENV-001
+        - Kiểm tra boot source và profile chỉ được chọn từ tập giá trị boot policy cho phép
+        - UBOOT-SR-ENV-001
+        - S2
+        - NOT RUN
+      - - UBOOT-ST-ENV-002
+        - Kiểm tra allowlist, miền giá trị và quyền cập nhật biến Environment
+        - UBOOT-SR-ENV-002
+        - S2
+        - BLOCKED
+      - - UBOOT-ST-ENV-003
+        - Kiểm tra Environment được ghi đúng SPI NOR bus 1 CS 0 tại hai offset dự phòng
+        - UBOOT-SR-ENV-003
+        - S1
+        - NOT RUN
+      - - UBOOT-ST-ENV-004
+        - Kiểm tra chọn bản Environment hợp lệ theo CRC và dùng default khi cả hai bản hỏng
+        - UBOOT-SR-ENV-004
+        - S2
+        - NOT RUN
+      - - UBOOT-ST-ENV-005
+        - Kiểm tra U-Boot không fallback sang nguồn ngoài boot policy khi nguồn hiện tại lỗi
+        - UBOOT-SR-ENV-005
+        - S2
+        - NOT RUN
+      - - UBOOT-ST-ENV-006
+        - Kiểm cập nhật firmware có đọc lại
+        - UBOOT-SR-ENV-006
+        - S2
+        - BLOCKED
+      - - UBOOT-ST-HW-001
+        - Kiểm tra UART console xuất boot log và nhận lệnh tương tác theo chế độ debug
+        - UBOOT-SR-HW-001
+        - S1
+        - NOT RUN
+      - - UBOOT-ST-HW-002
+        - Kiểm tra truy cập PS QSPI cho artifact và external SPI NOR cho Environment đúng bus và CS
+        - UBOOT-SR-HW-002
+        - S2
+        - NOT RUN
+      - - UBOOT-ST-HW-003
+        - Kiểm tra giao tiếp eMMC theo controller, Device Tree, partition và driver được cấu hình
+        - UBOOT-SR-HW-003
+        - S1
+        - BLOCKED
+      - - UBOOT-ST-HW-004
+        - Kiểm tra đọc MAC address từ EEPROM qua I2C theo bus, địa chỉ slave và offset đã cấu hình
+        - UBOOT-SR-HW-004
+        - S1
+        - BLOCKED
+      - - UBOOT-ST-HW-005
+        - Kiểm tra giao tiếp với CSU qua mailbox và MMIO khi secure boot được bật
+        - UBOOT-SR-HW-005
+        - S1
+        - BLOCKED
+      - - UBOOT-ST-SEC-001
+        - Kiểm tra U-Boot gửi yêu cầu xác thực image tới CSU trước Linux handoff
+        - UBOOT-SR-SEC-001
+        - S1
+        - BLOCKED
+      - - UBOOT-ST-SEC-002
+        - Kiểm tra U-Boot tiếp tục boot khi CSU trả xác thực thành công và response hợp lệ
+        - UBOOT-SR-SEC-002
+        - S1
+        - BLOCKED
+      - - UBOOT-ST-SEC-003
+        - Kiểm tra U-Boot không chuyển quyền sang image khi CSU trả xác thực thất bại
+        - UBOOT-SR-SEC-003
+        - S1
+        - BLOCKED
+      - - UBOOT-ST-SEC-004
+        - Kiểm tra xử lý timeout khi CSU không trả kết quả trong thời gian cho phép
+        - UBOOT-SR-SEC-004
+        - S1
+        - BLOCKED
+      - - UBOOT-ST-SEC-005
+        - Kiểm tra tính hợp lệ của response từ CSU trước khi quyết định tiếp tục boot
+        - UBOOT-SR-SEC-005
+        - S1
+        - BLOCKED
+      - - UBOOT-ST-SEC-006
+        - Kiểm tra manifest và image được kiểm format, địa chỉ và kích thước trước khi gửi request
+        - UBOOT-SR-SEC-006
+        - S1
+        - BLOCKED
+      - - UBOOT-ST-SEC-007
+        - Kiểm tra không fallback sang image chưa xác thực trong secure boot flow
+        - UBOOT-SR-SEC-007
+        - S1
+        - BLOCKED
+      - - UBOOT-ST-SEC-008
+        - Kiểm tra U-Boot báo cáo hoàn thành boot stage bằng command đã duyệt khi profile yêu cầu
+        - UBOOT-SR-SEC-008
+        - S1
+        - BLOCKED
+      - - UBOOT-ST-ERR-001
+        - Kiểm tra phát hiện lỗi khi không truy cập được boot source đã chọn
+        - UBOOT-SR-ERR-001
+        - S2
+        - NOT RUN
+      - - UBOOT-ST-ERR-002
+        - Kiểm tra phát hiện lỗi khi không tải hoặc phân tích được boot image hợp lệ
+        - UBOOT-SR-ERR-002
+        - S2
+        - NOT RUN
+      - - UBOOT-ST-ERR-003
+        - Kiểm tra thông tin lỗi được in qua UART console với token ổn định
+        - UBOOT-SR-ERR-003
+        - S2
+        - NOT RUN
+      - - UBOOT-ST-ERR-004
+        - Kiểm tra Linux handoff bị chặn khi điều kiện boot bắt buộc chưa được đáp ứng
+        - UBOOT-SR-ERR-004
+        - S2
+        - NOT RUN
+      - - UBOOT-ST-ERR-005
+        - Kiểm tra timeout của các giao tiếp quan trọng kết thúc đúng khoảng và vào nhánh lỗi
+        - UBOOT-SR-ERR-005
+        - S2
+        - BLOCKED
+      - - UBOOT-ST-ERR-006
+        - Kiểm recovery sau khi hết boot source
+        - UBOOT-SR-ERR-006
+        - S2
+        - BLOCKED
+- heading: Các trường hợp kiểm thử
+  role: test_cases
+  body:
+  - p: Mỗi test case ghi mục tiêu, mục được kiểm chứng, mã môi trường, điều kiện trước kèm trạng thái, các bước
+      có lệnh và giá trị cụ thể, kết quả mong đợi quan sát được, cách chạy và bằng chứng phải thu. Test BLOCKED
+      ghi rõ điều kiện còn thiếu; không test nào được ghi kết quả trong tài liệu này.
+- heading: Nhóm testcase quá trình khởi động
+  level: 2
+  role: test_cases
+  items:
+  - id: UBOOT-ST-BOOT-001
+    title: Kiểm tra U-Boot nhận hart ID và con trỏ FDT từ OpenSBI rồi chạy ở S-mode
+    objective: 'Chứng minh UBOOT-SR-BOOT-001: sau khi OpenSBI nhảy tới 0x80200000, U-Boot dùng đúng boot hart trong
+      a0 và FDT trong a1; thông tin handoff không hợp lệ bị phát hiện trước khi boot policy chạy.'
+    verifies:
+    - UBOOT-SR-BOOT-001
+    env: 'S2: Board mục tiêu, cố ý gây lỗi'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Board SOVRA Rocket với fw_jump.bin và u-boot.bin nạp theo layout
+      QSPI; ghi board revision, commit U-Boot và hash hai file. Có debugger JTAG để dừng tại entry 0x80200000 và
+      sửa thanh ghi a1 cho trường hợp âm. UART 115200 8N1 ghi log.'
+    steps:
+    - Reset board, chờ banner U-Boot và dòng nhận dạng board; không bấm phím cho tới khi đếm ngược bắt đầu rồi bấm
+      phím để vào prompt.
+    - Chạy `bdinfo`; chép giá trị boot hart và địa chỉ fdt_blob.
+    - Chạy `fdt addr ${fdtcontroladdr}` rồi `fdt print /chosen` và `fdt print / model`; xác nhận FDT điều khiển
+      đọc được và model đúng board.
+    - Đối chiếu boot hart với hart mà OpenSBI báo trong log của nó (Boot HART ID) ở cùng lần reset.
+    - 'Trường hợp âm: dùng JTAG dừng tại 0x80200000, đặt a1 bằng 0 rồi tiếp tục chạy; quan sát console.'
+    - Lặp lại với a1 trỏ tới vùng DDR chứa toàn 0xFF (ví dụ 0x88000000 sau khi `mw.b 0x88000000 0xff 0x1000`).
+    expected: 'Bước 2 đến 4: boot hart trong `bdinfo` bằng Boot HART ID của OpenSBI; fdt_blob nằm trong DDR và `fdt
+      print` trả cây hợp lệ với model đúng. Bước 5 và 6: U-Boot in thông báo không tìm thấy device tree hợp lệ và
+      không chạy `distro_bootcmd`, không có dòng Starting kernel; nếu baseline treo im lặng thì ghi nhận là chưa
+      đạt UBOOT-SR-BOOT-001, không được ghi đạt. Đối chiếu với UBOOT-SR-BOOT-001.'
+    automation: MANUAL
+    evidence_required: 'Raw UART log có timestamp từ reset đến khi kết thúc test; board ID và revision; commit U-Boot
+      (`git rev-parse HEAD`) và trạng thái dirty; SHA-256 của `u-boot.bin`, DTB, Image và initramfs đã nạp; giá
+      trị đọc được từ các lệnh `printenv`, `md`, `bdinfo` chép nguyên văn. Với trường hợp âm: script JTAG đã dùng
+      và ảnh chụp console sau khi tiếp tục chạy.'
+    status: NOT RUN
+  - id: UBOOT-ST-BOOT-002
+    title: Kiểm tra console, Environment và driver của profile sẵn sàng trước khi đọc artifact
+    objective: 'Chứng minh UBOOT-SR-BOOT-002: console, Environment trên SPI NOR và driver QSPI báo khởi tạo thành
+      công trước lần đọc artifact đầu tiên; khi Environment không nạp được thì bước đọc artifact không được thực
+      hiện.'
+    verifies:
+    - UBOOT-SR-BOOT-002
+    env: 'S2: Board mục tiêu, cố ý gây lỗi'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Board với Environment hợp lệ đã lưu tại 0x00700000 và 0x00780000
+      của external SPI NOR bus 1 CS 0. Có cách làm Environment không nạp được cho trường hợp âm: xoá cả hai bản
+      bằng `sf erase` hoặc tháo chip ngoài theo hướng dẫn phần cứng. Ghi commit U-Boot, hash artifact.'
+    steps:
+    - 'Reset board và ghi log; xác nhận thứ tự các dòng: banner U-Boot, dòng Loading Environment from SPIFlash với
+      kết quả OK, dòng nhận dạng board, rồi mới tới đếm ngược autoboot.'
+    - Bấm phím vào prompt; chạy `sf probe 1:0` và chép tên chip, dung lượng, sector size được in.
+    - Chạy `printenv bootcmd` và `printenv boot_targets`; xác nhận giá trị đọc từ bản lưu, không phải mặc định bị
+      thay đổi.
+    - Chạy `md.l 0xc0500000 1`; xác nhận đọc được qua PS QSPI aperture sau khi các bước trên đã thành công.
+    - 'Trường hợp âm: `sf probe 1:0` rồi `sf erase 0x700000 0x20000` và `sf erase 0x780000 0x20000`; reset và ghi
+      log.'
+    - 'Quan sát console sau reset: dòng cảnh báo bad CRC và việc dùng Environment mặc định; ghi lại U-Boot có chạy
+      `boot_qspi` hay không.'
+    expected: 'Bước 1 đến 4: Environment nạp OK, `sf probe 1:0` in chip SPI NOR, các biến đọc đúng và PS QSPI đọc
+      được; không có lỗi driver trước dòng đếm ngược. Bước 5 và 6: console in cảnh báo bad CRC và dùng default;
+      theo UBOOT-SR-BOOT-002 bước đọc artifact không được tiếp tục với cấu hình mặc định chưa duyệt. Nếu baseline
+      vẫn chạy `distro_bootcmd` với Environment mặc định thì ghi nhận lệch thiết kế, không ghi đạt. Khôi phục bằng
+      `env default -a` rồi `saveenv`. Đối chiếu với UBOOT-SR-BOOT-002.'
+    automation: MANUAL
+    evidence_required: Raw UART log; output `sf probe`, `sf read` và `md` của cả hai bản Environment trước và sau
+      thao tác; kết quả `printenv` sau reset; board ID, revision, commit U-Boot và hash `u-boot.bin`.
+    status: NOT RUN
+  - id: UBOOT-ST-BOOT-003
+    title: Kiểm tra U-Boot đọc DTB, Linux Image và initramfs từ các vùng PS QSPI đã định nghĩa
+    objective: 'Chứng minh UBOOT-SR-BOOT-003: ba artifact được đọc đúng tại 0xc0500000, 0xc0600000 và 0xc1a00000
+      qua PS QSPI aperture; offset sai hoặc image hỏng dừng trước handoff với token lỗi.'
+    verifies:
+    - UBOOT-SR-BOOT-003
+    env: 'S2: Board mục tiêu, cố ý gây lỗi'
+    precond: 'NOT RUN: chưa có kết quả thực thi. QSPI đã ghi dtb.dtb tại offset 0x00500000, kernel.bin tại 0x00600000,
+      rootfs.bin tại 0x01A00000 theo layout; hash ba file đã ghi trước khi nạp. Board ở prompt U-Boot sau khi bấm
+      phím dừng autoboot.'
+    steps:
+    - Chạy `md.l 0xc0500000 1`; giá trị đọc phải là 0xedfe0dd0 (magic FDT 0xd00dfeed lưu little-endian).
+    - Chạy `fdt addr 0xc0500000` rồi `fdt header get fdt_size totalsize` và `printenv fdt_size`; so với kích thước
+      file dtb.dtb.
+    - Chạy `md.l 0xc0600038 1`; giá trị phải là 0x05435352. Chạy `setexpr.l kernel_size *0xc0600010` và `printenv
+      kernel_size`; so với kích thước kernel.bin.
+    - Chạy `run check_dtb`, `run check_kernel`, `run get_rootfs_size` rồi `printenv rootfs_size`; so với kích thước
+      rootfs.bin và cặp initrd-start, initrd-end trong DTB nguồn.
+    - Chạy `cp.b 0xc1a00000 0x88000000 0x100` rồi `md.b 0x88000000 0x10`; đối chiếu 16 byte đầu với file rootfs.bin
+      trên host.
+    - 'Trường hợp âm: `setenv qspi_kernel_addr 0xc0f00000` rồi `run check_kernel`; chạy `echo $?` và `printenv boot_errmsg`.
+      Khôi phục bằng reset không `saveenv`.'
+    expected: 'Bước 1 đến 5: magic FDT và magic Image đúng; fdt_size, kernel_size, rootfs_size bằng kích thước file
+      đã ghi; dữ liệu đọc qua aperture khớp byte với file nguồn. Bước 6: `check_kernel` trả 1, boot_errmsg bằng
+      no_riscv_image_at_0xc0f00000, không có bước copy hay booti. Đối chiếu với UBOOT-SR-BOOT-003.'
+    automation: MANUAL
+    evidence_required: Raw UART log có timestamp từ reset đến khi kết thúc test; board ID và revision; commit U-Boot
+      (`git rev-parse HEAD`) và trạng thái dirty; SHA-256 của `u-boot.bin`, DTB, Image và initramfs đã nạp; giá
+      trị đọc được từ các lệnh `printenv`, `md`, `bdinfo` chép nguyên văn. Kèm kích thước ba file trên host và giá
+      trị `printenv` tương ứng.
+    status: NOT RUN
+  - id: UBOOT-ST-BOOT-004
+    title: Kiểm tra U-Boot đọc boot image từ eMMC qua controller và partition đã cấu hình
+    objective: 'Chứng minh UBOOT-SR-BOOT-004 khi profile eMMC được bật: controller probe được, partition đúng và
+      Kernel, DTB, initramfs được đọc từ eMMC; thiếu thiết bị hoặc đọc lỗi không dẫn tới handoff.'
+    verifies:
+    - UBOOT-SR-BOOT-004
+    env: 'S1: Board mục tiêu, artifact chuẩn'
+    precond: 'BLOCKED: Baseline tắt CONFIG_MMC và chưa có node eMMC trong Device Tree; menu eMMC chỉ in thông báo
+      unavailable. Cần controller, driver, partition layout và profile eMMC được duyệt. Khi chạy được: defconfig
+      bật MMC và lệnh mmc, Device Tree có node eMMC controller, thẻ hoặc chip eMMC đã ghi partition và artifact
+      theo layout được duyệt; hash artifact ghi trước. Trên baseline hiện tại chỉ thực hiện bước 1 và 2 để ghi nhận
+      trạng thái.'
+    steps:
+    - 'Trên baseline: `bootmenu` rồi chọn mục Boot from eMMC; ghi console và `echo $?`.'
+    - 'Trên baseline: chạy `mmc info`; ghi nhận lệnh không tồn tại trong build.'
+    - 'Khi profile eMMC có: `mmc dev 0` rồi `mmc info` và `mmc part`; chép tên controller, dung lượng và bảng partition.'
+    - Chạy lệnh đọc artifact của profile (ví dụ `load mmc 0:1 ${kernel_addr_r} Image`); so kích thước in ra với
+      file nguồn và kiểm `md.l` magic tại địa chỉ đích cộng 0x38.
+    - 'Trường hợp âm: rút eMMC hoặc chọn partition không tồn tại (`load mmc 0:9 ...`); quan sát mã lỗi và xác nhận
+      không có Starting kernel.'
+    expected: 'Baseline: menu in eMMC controller unavailable, `echo $?` khác 0, lệnh `mmc` không có; không được
+      coi là eMMC khả dụng. Profile eMMC: controller và partition được liệt kê đúng, artifact đọc đủ kích thước
+      với magic hợp lệ; thiếu thiết bị hoặc partition sai in lỗi của subsystem mmc và quay về prompt, không handoff.
+      Đối chiếu với UBOOT-SR-BOOT-004.'
+    automation: MANUAL
+    evidence_required: 'Khi còn BLOCKED chỉ lưu biên bản review thiết kế và lý do chặn. Khi chạy được: raw UART
+      log, register trace của giao tiếp liên quan, artifact và hash, cấu hình profile, commit U-Boot, board ID và
+      revision.'
+    status: BLOCKED
+  - id: UBOOT-ST-BOOT-005
+    title: Kiểm tra tải dữ liệu qua Ethernet chỉ trong chế độ phát triển và không là boot source
+    objective: 'Chứng minh UBOOT-SR-BOOT-005: ở profile debug có network, U-Boot tải được image qua TFTP để thử;
+      ở profile sản phẩm network không nằm trong boot_targets và không thể trở thành nguồn khởi động.'
+    verifies:
+    - UBOOT-SR-BOOT-005
+    env: 'S1: Board mục tiêu, artifact chuẩn'
+    precond: 'BLOCKED: Baseline tắt CONFIG_NET, chưa có driver MAC và PHY, chưa có cấu hình ipaddr, serverip. Cần
+      profile debug được duyệt và phần cứng Ethernet xác nhận. Khi chạy được: build profile debug có NET, driver
+      MAC và PHY, cáp mạng tới máy TFTP có file Image thử và hash. Baseline: chỉ thực hiện bước 1 và 2.'
+    steps:
+    - 'Trên baseline: `printenv boot_targets`; xác nhận chỉ có qspi. Chạy `tftpboot 0x88000000 Image`; ghi nhận
+      lệnh không tồn tại.'
+    - 'Trên baseline: `printenv ipaddr serverip`; xác nhận không có biến mạng.'
+    - 'Profile debug: `setenv ipaddr <TBD_PRODUCT>` và `setenv serverip <TBD_PRODUCT>` theo bảng mạng thử nghiệm;
+      chạy `ping ${serverip}`.'
+    - Chạy `tftpboot 0x88000000 Image`; so số byte tải được và `md.l 0x88000038 1` với file trên máy TFTP.
+    - Chạy `printenv boot_targets` và `run distro_bootcmd` khi QSPI cố ý bị làm hỏng (`setenv qspi_kernel_addr 0xc0f00000`);
+      xác nhận không tự chuyển sang tải mạng.
+    - 'Trường hợp âm: rút cáp rồi `tftpboot 0x88000000 Image`; quan sát timeout và mã trả về.'
+    expected: 'Baseline: không có lệnh mạng, không có biến mạng, boot_targets chỉ có qspi. Profile debug: ping và
+      tftpboot thành công với kích thước và magic đúng; boot_targets vẫn không chứa mục mạng và distro_bootcmd không
+      gọi tftpboot khi QSPI lỗi; rút cáp cho thông báo lỗi link hoặc timeout và quay về prompt. Đối chiếu với UBOOT-SR-BOOT-005.'
+    automation: MANUAL
+    evidence_required: 'Khi còn BLOCKED chỉ lưu biên bản review thiết kế và lý do chặn. Khi chạy được: raw UART
+      log, register trace của giao tiếp liên quan, artifact và hash, cấu hình profile, commit U-Boot, board ID và
+      revision. Khi có profile debug: log TFTP, hash file trên máy chủ và kích thước tải.'
+    status: BLOCKED
+  - id: UBOOT-ST-BOOT-006
+    title: Kiểm tra giới hạn địa chỉ, kích thước và chồng lấn vùng DDR trước khi copy artifact
+    objective: 'Chứng minh UBOOT-SR-BOOT-006: với mỗi artifact khoảng đích là start đến start cộng size; overflow,
+      vượt vùng DDR hoặc giao với vùng đã dùng phải bị từ chối trước `cp.b` và có lỗi ghi ra console.'
+    verifies:
+    - UBOOT-SR-BOOT-006
+    env: 'S2: Board mục tiêu, cố ý gây lỗi'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Board ở prompt với artifact chuẩn trên QSPI. Dung lượng DDR phải
+      chốt trước khi tính biên: Device Tree baseline khai báo 0x80000000 byte tại 0x80000000, tài liệu đầu vào ghi
+      256 MB; ghi rõ giá trị dùng khi test. Dùng vùng 0x88000000 làm nơi chứa DTB sửa.'
+    steps:
+    - Chạy `fdt addr 0xc0500000`, `fdt header get fdt_size totalsize`, `setexpr.l kernel_size *0xc0600010`, `run
+      get_rootfs_size`; chép ba kích thước.
+    - Tính điểm cuối bằng `setexpr fdt_end 0x82000000 + ${fdt_size}`, `setexpr kernel_end 0x81000000 + ${kernel_size}`,
+      `setexpr rootfs_end 0x84000000 + ${rootfs_size}`; `printenv fdt_end kernel_end rootfs_end`.
+    - 'Đối chiếu: kernel_end nhỏ hơn 0x82000000, fdt_end nhỏ hơn 0x84000000, rootfs_end nhỏ hơn giới hạn DDR đã
+      chốt; ghi khoảng trống còn lại của từng vùng.'
+    - 'Tạo DTB sửa: `cp.b 0xc0500000 0x88000000 ${fdt_size}`, `fdt addr 0x88000000`, `fdt set /chosen linux,initrd-end
+      0xffffffff`; rồi `setenv qspi_dtb_addr 0x88000000`.'
+    - Chạy `run boot_qspi` và ghi console; sau đó reset không `saveenv`.
+    - Lặp lại bước 4 và 5 với `fdt set /chosen linux,initrd-start` lớn hơn initrd-end để tạo kích thước âm.
+    expected: 'Bước 1 đến 3: ba khoảng không giao nhau và nằm trong DDR; với kernel.bin 15.440.896 byte thì kernel_end
+      là 0x81eb9c00, còn cách 0x82000000 khoảng 1,27 MiB và phải được ghi là giới hạn tăng kích thước. Bước 5 và
+      6: theo UBOOT-SR-BOOT-006 U-Boot phải in lỗi và không chạy `cp.b`; baseline hiện chưa có kiểm tra này nên
+      nếu `cp.b` vẫn chạy với kích thước sai thì ghi kết quả thực tế là chưa đạt và mở lỗi thiết kế, không ghi đạt.
+      Đối chiếu với UBOOT-SR-BOOT-006.'
+    automation: MANUAL
+    evidence_required: Raw UART log có timestamp từ reset đến khi kết thúc test; board ID và revision; commit U-Boot
+      (`git rev-parse HEAD`) và trạng thái dirty; SHA-256 của `u-boot.bin`, DTB, Image và initramfs đã nạp; giá
+      trị đọc được từ các lệnh `printenv`, `md`, `bdinfo` chép nguyên văn. Kèm giá trị fdt_end, kernel_end, rootfs_end
+      và giới hạn DDR đã dùng.
+    status: NOT RUN
+  - id: UBOOT-ST-BOOT-007
+    title: Kiểm tra bàn giao quyền điều khiển cho Linux bằng booti với Kernel, initramfs và FDT
+    objective: 'Chứng minh UBOOT-SR-BOOT-007: sau khi ba artifact đã ở 0x81000000, 0x82000000 và 0x84000000, `booti`
+      được gọi đúng tham số và Linux khởi động với DTB, initramfs đó; thiếu FDT hợp lệ thì `booti` trả về và U-Boot
+      giữ quyền.'
+    verifies:
+    - UBOOT-SR-BOOT-007
+    env: 'S2: Board mục tiêu, cố ý gây lỗi'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Artifact chuẩn trên QSPI, DTB nguồn có /chosen với linux,initrd-start,
+      linux,initrd-end và bootargs đã duyệt. Có kernel Linux thử in log sớm qua UART (earlycon). Board ở prompt
+      U-Boot.'
+    steps:
+    - Chạy `run boot_qspi` và ghi toàn bộ log tới khi Linux in dấu nhắc hoặc dòng mốc đã duyệt.
+    - 'Trong log U-Boot: tìm dòng Flattened Device Tree blob at 82000000, dòng Loading Ramdisk với địa chỉ 84000000
+      và dòng Starting kernel.'
+    - 'Trong log Linux: xác nhận dòng Linux version, dòng bootargs khớp /chosen của DTB nguồn và dòng ghi nhận initrd
+      tại địa chỉ, kích thước đúng rootfs_size.'
+    - 'Sau khi Linux chạy: đọc /proc/device-tree/model và /proc/cmdline; so với DTB nguồn.'
+    - 'Trường hợp âm: reset, vào prompt, chạy `mw.b 0x88000000 0xff 0x100` rồi `booti 0x81000000 - 0x88000000`;
+      ghi console và `echo $?`.'
+    - 'Trường hợp âm trong luồng: `setenv fdt_addr_r 0x88000000` không `saveenv`, chạy `run boot_qspi` sau khi cố
+      ý ghi 0xff vào 0x88000000 ngay trước `booti` bằng lệnh `mw.b` xen vào; nếu không xen được thì bỏ qua và ghi
+      rõ.'
+    expected: 'Bước 1 đến 4: `booti` nhận 0x81000000, 0x84000000 với rootfs_size và 0x82000000; Linux khởi động
+      với bootargs và initrd đúng theo DTB nguồn. Bước 5: `booti` in lỗi không tìm thấy FDT hợp lệ, trả về prompt,
+      `echo $?` khác 0, không có Starting kernel. Trong luồng boot_qspi, khi `booti` trả về thì console in ERROR
+      với token booti_returned. Đối chiếu với UBOOT-SR-BOOT-007.'
+    automation: MANUAL
+    evidence_required: Raw UART log có timestamp từ reset đến khi kết thúc test; board ID và revision; commit U-Boot
+      (`git rev-parse HEAD`) và trạng thái dirty; SHA-256 của `u-boot.bin`, DTB, Image và initramfs đã nạp; giá
+      trị đọc được từ các lệnh `printenv`, `md`, `bdinfo` chép nguyên văn. Kèm log Linux tới dấu nhắc, nội dung
+      /proc/cmdline và /proc/device-tree/model.
+    status: NOT RUN
+  - id: UBOOT-ST-BOOT-008
+    title: Kiểm tra bootm trên FIT đã xác thực và booti chỉ trong profile phát triển
+    objective: 'Chứng minh UBOOT-SR-BOOT-008: trong profile sản phẩm, `bootm` chỉ chạy trên FIT đã được RoT xác
+      thực toàn bộ; raw Image chỉ tới `booti` trong profile phát triển khi magic 0x05435352 và metadata hợp lệ.
+      Phần FIT chưa có RoT client nên giữ NOT RUN.'
+    verifies:
+    - UBOOT-SR-BOOT-008
+    env: 'S2: Board mục tiêu, cố ý gây lỗi'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Phần raw (profile phát triển): artifact chuẩn trên QSPI. Phần FIT
+      (profile sản phẩm): U-Boot có RoT client và CMD_BOOTM; RoT-FW chấp nhận FIT dưới image_type KERNEL; `linux.itb.signed`
+      tạo bằng `tools/release/rot_image_sign.py` với load_address bằng fit_addr (ví dụ 0x88000000); tên configuration
+      TBD_PRODUCT. Nếu chưa có thì chỉ thực hiện bước 1 đến 3 và ghi phần FIT là NOT RUN.'
+    steps:
+    - Chạy `md.l 0xc0600038 1` và `run check_kernel`, `echo $?`; xác nhận magic 0x05435352 và kết quả 0.
+    - Chạy `run boot_qspi`; xác nhận log dùng `booti` (dòng Starting kernel sau Flattened Device Tree blob) chứ
+      không có dòng Verifying Hash Integrity của FIT.
+    - 'Trường hợp âm raw: `setenv qspi_kernel_addr 0xc0500000` rồi `run check_kernel`; `printenv boot_errmsg`; reset
+      không `saveenv`.'
+    - 'Phần FIT: nạp `linux.itb.signed` tới 0x87ffff80 (fit_addr trừ region_len, 0x80 khi khóa nằm trong efuse)
+      qua JTAG hoặc lệnh đọc của profile; chạy `iminfo 0x88000000` và chép danh sách configuration, subimage.'
+    - Chạy lệnh secure boot của profile (tên TBD_PRODUCT); trong log và trace mailbox, xác nhận VERIFY_IMAGE trả
+      info 0 trước dòng Loading kernel from FIT Image và trước Starting kernel.
+    - 'Trường hợp âm FIT: lần lượt sửa một byte trong Kernel, DTB, initramfs của FIT bằng `mw.b` rồi chạy lại; mỗi
+      lần xác nhận RoT trả lỗi chữ ký, không có Starting kernel và không rơi về `booti`.'
+    expected: 'Raw: magic đúng, `check_kernel` trả 0, boot đi qua `booti`; magic sai cho boot_errmsg bằng no_riscv_image_at_0xc0500000
+      và không copy. FIT: `bootm` chỉ bắt đầu sau VERIFY_IMAGE PASS trên toàn bộ FIT; sửa bất kỳ subimage nào đều
+      bị RoT từ chối, U-Boot giữ prompt và không gọi `booti`. Chừng nào chưa có RoT client thì phần FIT ghi NOT
+      RUN. Đối chiếu với UBOOT-SR-BOOT-008.'
+    automation: MANUAL
+    evidence_required: 'Raw UART log có timestamp từ reset đến khi kết thúc test; board ID và revision; commit U-Boot
+      (`git rev-parse HEAD`) và trạng thái dirty; SHA-256 của `u-boot.bin`, DTB, Image và initramfs đã nạp; giá
+      trị đọc được từ các lệnh `printenv`, `md`, `bdinfo` chép nguyên văn. Với FIT: output `iminfo`, hash của `linux.itb.signed`,
+      trace mailbox và log `bootm` đầy đủ.'
+    status: NOT RUN
+- heading: Nhóm testcase Environment
+  level: 2
+  role: test_cases
+  items:
+  - id: UBOOT-ST-ENV-001
+    title: Kiểm tra boot source và profile chỉ được chọn từ tập giá trị boot policy cho phép
+    objective: 'Chứng minh UBOOT-SR-ENV-001: boot_targets và bootmenu chỉ dẫn tới nguồn trong allowlist; giá trị
+      Environment ngoài miền hoặc chưa được định nghĩa không tạo ra đường boot mới.'
+    verifies:
+    - UBOOT-SR-ENV-001
+    env: 'S2: Board mục tiêu, cố ý gây lỗi'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Environment hợp lệ đã lưu; board ở prompt. Không `saveenv` trong
+      test để các thay đổi mất sau reset.'
+    steps:
+    - Chạy `printenv boot_targets bootcmd bootmenu_0 bootmenu_1 bootmenu_2`; chép giá trị.
+    - Chạy `bootmenu 5`; đếm số mục và tên mục hiển thị; thoát bằng mục console.
+    - Chạy `setenv boot_targets "mmc0 usb0 qspi"` rồi `run distro_bootcmd` với artifact chuẩn; ghi log các dòng
+      bắt đầu bằng Scanning hoặc tên bootcmd được gọi.
+    - Reset không `saveenv`; chạy `setenv boot_targets "net0"` rồi `run distro_bootcmd`; ghi console và `echo $?`.
+    - Chạy `setenv bootcmd "run boot_eth"` rồi `run bootcmd`; ghi console và `echo $?`.
+    expected: Baseline mặc định có boot_targets=qspi và menu QSPI, eMMC unavailable, console. Việc setenv chấp nhận
+      giá trị ngoài allowlist nhưng lệnh tương ứng không tồn tại chỉ chứng minh thiếu lệnh, không chứng minh policy
+      từ chối thay đổi; phải ghi đây là khoảng trống của UBOOT-SR-ENV-001, không kết luận PASS. Không saveenv các
+      giá trị thử. Đối chiếu với UBOOT-SR-ENV-001.
+    automation: MANUAL
+    evidence_required: Raw UART log có timestamp từ reset đến khi kết thúc test; board ID và revision; commit U-Boot
+      (`git rev-parse HEAD`) và trạng thái dirty; SHA-256 của `u-boot.bin`, DTB, Image và initramfs đã nạp; giá
+      trị đọc được từ các lệnh `printenv`, `md`, `bdinfo` chép nguyên văn.
+    status: NOT RUN
+  - id: UBOOT-ST-ENV-002
+    title: Kiểm tra allowlist, miền giá trị và quyền cập nhật biến Environment
+    objective: 'Chứng minh UBOOT-SR-ENV-002: chỉ biến và giá trị thuộc chính sách đã duyệt được sửa trong chế độ
+      có quyền; giá trị hoặc quyền sai bị chặn trước saveenv.'
+    verifies:
+    - UBOOT-SR-ENV-002
+    env: 'S2: Board mục tiêu, cố ý gây lỗi'
+    precond: 'BLOCKED: Chưa có danh sách biến/miền giá trị, chế độ quyền và hàm validation được duyệt (TBD_PRODUCT);
+      baseline setenv/saveenv không chứng minh lớp kiểm quyền. Khi thiết kế được chốt, chuẩn bị profile có ít nhất
+      một biến được phép, một biến boot/security bị khóa và hai mức quyền. Chụp Environment trước test; không saveenv
+      ở bước âm.'
+    steps:
+    - Trên baseline, thử setenv một biến boot policy ngoài danh sách dự kiến mà không saveenv hoặc chạy biến đó;
+      ghi mã trả về và reset để khôi phục. Nếu lệnh nhận, ghi khoảng trống thiết kế.
+    - Khi có validator, ở chế độ có quyền, cập nhật biến được phép bằng giá trị hợp lệ; đọc lại và xác nhận đúng
+      giá trị.
+    - Thử biến không thuộc allowlist, giá trị sai kiểu/miền và cùng biến trong chế độ không đủ quyền; kiểm tra bị
+      từ chối trước bất kỳ lần saveenv nào.
+    - Reset; xác nhận các giá trị bị từ chối không tồn tại trong Environment lưu trên flash.
+    expected: 'Baseline có thể nhận setenv ngoài policy: ghi FAIL/gap, không gọi là kiểm quyền thành công. Sau khi
+      có validator, chỉ trường hợp đúng biến, đúng miền và đủ quyền được áp dụng; ba trường hợp âm không thay đổi
+      Environment lưu. Điều kiện cụ thể của allowlist và quyền còn TBD_PRODUCT nên chưa có verdict sản phẩm. Đối
+      chiếu với UBOOT-SR-ENV-002.'
+    automation: MANUAL
+    evidence_required: Raw UART log; output `sf probe`, `sf read` và `md` của cả hai bản Environment trước và sau
+      thao tác; kết quả `printenv` sau reset; board ID, revision, commit U-Boot và hash `u-boot.bin`. Kèm bảng allowlist/miền
+      giá trị/quyền đã duyệt và mã trả về từng bước.
+    status: BLOCKED
+  - id: UBOOT-ST-ENV-003
+    title: Kiểm tra Environment được ghi đúng SPI NOR bus 1 CS 0 tại hai offset dự phòng
+    objective: 'Chứng minh UBOOT-SR-ENV-003: backend dùng primary 0x00700000 và redundant 0x00780000, kích thước
+      0x20000 trên bus 1 CS 0; dữ liệu `printenv` tìm thấy trong đúng vùng đó và không có ở PS QSPI.'
+    verifies:
+    - UBOOT-SR-ENV-003
+    env: 'S1: Board mục tiêu, artifact chuẩn'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Environment hợp lệ đã lưu ít nhất một lần bằng `saveenv`; chip
+      external SPI NOR xác nhận là loại trong defconfig (Winbond, SFDP). Board ở prompt.'
+    steps:
+    - Chạy `sf probe 1:0`; chép tên chip, dung lượng và sector size; xác nhận sector size nhỏ hơn hoặc bằng 0x10000.
+    - Chạy `setenv st_marker ST_ENV_003_MARK` rồi `saveenv`.
+    - Chạy `sf read 0x88000000 0x700000 0x20000` và `sf read 0x88100000 0x780000 0x20000`; chạy `md.b 0x88000000
+      0x8` và `md.b 0x88100000 0x8` chép CRC và cờ.
+    - 'Tìm chuỗi marker: `strings 0x88000000 0x20000` nếu lệnh có, nếu không dùng `md.b` quanh vị trí tìm được trên
+      host từ dump; xác nhận chuỗi st_marker có trong đúng một bản (bản active).'
+    - Chạy `sf probe 0:0` rồi `sf read 0x88200000 0x700000 0x20000` nếu PS QSPI probe được; `cmp.b 0x88000000 0x88200000
+      0x20000`; xác nhận nội dung khác nhau.
+    - Chạy `setenv st_marker` rồi `saveenv` để xoá marker; reset và `printenv st_marker`.
+    expected: Chip SPI NOR được nhận dạng trên bus 1 CS 0; sau `saveenv` bản active chứa marker, bản kia không;
+      cờ hai bản khác nhau; dữ liệu tại cùng offset của PS QSPI không trùng Environment. Sau bước 6 marker biến
+      mất và `printenv st_marker` báo không có biến. Đối chiếu với UBOOT-SR-ENV-003.
+    automation: MANUAL
+    evidence_required: Raw UART log; output `sf probe`, `sf read` và `md` của cả hai bản Environment trước và sau
+      thao tác; kết quả `printenv` sau reset; board ID, revision, commit U-Boot và hash `u-boot.bin`. Kèm dump hai
+      bản 0x20000 byte lưu trên host.
+    status: NOT RUN
+  - id: UBOOT-ST-ENV-004
+    title: Kiểm tra chọn bản Environment hợp lệ theo CRC và dùng default khi cả hai bản hỏng
+    objective: 'Chứng minh UBOOT-SR-ENV-004: một bản CRC sai thì bản còn lại được dùng; cả hai bản sai thì U-Boot
+      dùng Environment mặc định và in cảnh báo, không dùng dữ liệu CRC sai.'
+    verifies:
+    - UBOOT-SR-ENV-004
+    env: 'S2: Board mục tiêu, cố ý gây lỗi'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Hai bản Environment hợp lệ với bootdelay đã đặt là 3 (khác default
+      1) để phân biệt. Sector size đã biết từ `sf probe 1:0`. Chấp nhận ghi flash trên board thử nghiệm.'
+    steps:
+    - Chạy `sf probe 1:0`, `md.b` ghi cờ hai bản như UBOOT-ST-ENV-003 để biết bản active.
+    - Cố ý làm hỏng bản active bằng `sf erase 0x700000 0x10000` hoặc `sf erase 0x780000 0x10000` tuỳ bản nào đang
+      active; reset và ghi log dòng Loading Environment.
+    - Chạy `printenv bootdelay`; xác nhận vẫn là 3 lấy từ bản còn lại.
+    - Cố ý làm hỏng bản còn lại bằng `sf erase` tương ứng; reset và ghi log.
+    - Chạy `printenv bootdelay`; xác nhận là 1 (default) và `printenv boot_targets` vẫn là qspi.
+    - 'Khôi phục: `env default -a`, `setenv bootdelay 1`, `saveenv` hai lần để cả hai bản hợp lệ; reset và kiểm
+      `printenv`.'
+    expected: 'Bước 2 và 3: log Loading Environment from SPIFlash báo OK, bootdelay vẫn 3. Bước 4 và 5: log in cảnh
+      báo bad CRC và dùng default environment, bootdelay bằng 1; không có giá trị lạ từ vùng đã xoá. Sau bước 6
+      cả hai bản có CRC hợp lệ. Đối chiếu với UBOOT-SR-ENV-004.'
+    automation: MANUAL
+    evidence_required: Raw UART log; output `sf probe`, `sf read` và `md` của cả hai bản Environment trước và sau
+      thao tác; kết quả `printenv` sau reset; board ID, revision, commit U-Boot và hash `u-boot.bin`.
+    status: NOT RUN
+  - id: UBOOT-ST-ENV-005
+    title: Kiểm tra U-Boot không fallback sang nguồn ngoài boot policy khi nguồn hiện tại lỗi
+    objective: 'Chứng minh UBOOT-SR-ENV-005: khi QSPI lỗi, U-Boot chỉ chuyển sang mục fallback có trong policy;
+      baseline không có mục fallback nên phải giữ quyền tại prompt với một trạng thái lỗi xác định.'
+    verifies:
+    - UBOOT-SR-ENV-005
+    env: 'S2: Board mục tiêu, cố ý gây lỗi'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Artifact chuẩn trên QSPI; board ở prompt; không `saveenv` trong
+      test.'
+    steps:
+    - Chạy `setenv qspi_kernel_addr 0xc0f00000` rồi `run distro_bootcmd`; ghi log và `echo $?`.
+    - Chạy `printenv boot_errmsg`; chạy `printenv boot_targets`.
+    - Chạy `bootmenu 5` và chọn Boot from eMMC; ghi console; xác nhận menu không tự nhảy sang QSPI.
+    - Chạy `setenv bootdelay 1` và `reset`; để autoboot chạy với QSPI lỗi (đặt lại `setenv qspi_kernel_addr 0xc0f00000`
+      ngay sau khi vào prompt rồi `run bootcmd`); quan sát sau khi lỗi.
+    - Đếm số lần `boot_qspi` được gọi trong log (mỗi lần có dòng ERROR); xác nhận không có vòng lặp retry tự động.
+    expected: 'Sau lỗi, console in [VIETTEL SOVRA BOOT] ERROR: no_riscv_image_at_0xc0f00000, `echo $?` khác 0, U-Boot
+      về prompt; không có cố gắng đọc eMMC, mạng hay JTAG; chọn eMMC chỉ in unavailable rồi về menu; chỉ một dòng
+      ERROR cho một lần gọi, không retry ngầm. Đối chiếu với UBOOT-SR-ENV-005.'
+    automation: MANUAL
+    evidence_required: Raw UART log có timestamp từ reset đến khi kết thúc test; board ID và revision; commit U-Boot
+      (`git rev-parse HEAD`) và trạng thái dirty; SHA-256 của `u-boot.bin`, DTB, Image và initramfs đã nạp; giá
+      trị đọc được từ các lệnh `printenv`, `md`, `bdinfo` chép nguyên văn.
+    status: NOT RUN
+  - id: UBOOT-ST-ENV-006
+    title: Kiểm cập nhật firmware có đọc lại
+    objective: Kiểm bản firmware ghi vào đúng vùng inactive, đọc lại hash đúng; lỗi ghi giữ bản cũ và recovery được
+      duyệt.
+    verifies:
+    - UBOOT-SR-ENV-006
+    env: 'S2: Board mục tiêu, cố ý gây lỗi'
+    precond: 'BLOCKED: Layout slot, quyền update và atomic marker chưa chốt; chưa có U-Boot updater. Board với hai
+      bản firmware nhận dạng bằng hash; backup flash; profile phát triển có quyền.'
+    steps:
+    - Thử cập nhật image hợp lệ vào inactive slot; đọc lại và so SHA-256.
+    - Cắt nguồn hoặc gây write error trước commit marker; reset và xác nhận bản active cũ còn boot được.
+    - Thử ghi vùng active hoặc ngoài layout; xác nhận bị từ chối.
+    expected: Chỉ image đọc lại khớp hash mới được chọn; mọi lỗi giữ active slot cũ và mã nguyên nhân. Đối chiếu
+      với UBOOT-SR-ENV-006.
+    automation: MANUAL
+    evidence_required: 'Khi còn BLOCKED chỉ lưu biên bản review thiết kế và lý do chặn. Khi chạy được: raw UART
+      log, register trace của giao tiếp liên quan, artifact và hash, cấu hình profile, commit U-Boot, board ID và
+      revision.'
+    status: BLOCKED
+- heading: Nhóm testcase giao tiếp phần cứng
+  level: 2
+  role: test_cases
+  items:
+  - id: UBOOT-ST-HW-001
+    title: Kiểm tra UART console xuất boot log và nhận lệnh tương tác theo chế độ debug
+    objective: 'Chứng minh UBOOT-SR-HW-001: console dùng uart0 tại 0x10020000 theo stdout-path, in log nhận dạng
+      board trước boot command; lệnh chỉ được nhận khi vào prompt. Quyền debug theo chế độ sản phẩm là TBD_PRODUCT.'
+    verifies:
+    - UBOOT-SR-HW-001
+    env: 'S1: Board mục tiêu, artifact chuẩn'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Cáp UART nối uart0, terminal 115200 8N1 có ghi log kèm timestamp.
+      Board với U-Boot baseline.'
+    steps:
+    - Reset board; xác nhận log có banner U-Boot 2024.01, dòng Model, dòng nhận dạng board của board hook và dòng
+      đếm ngược Hit any key to stop autoboot.
+    - Bấm phím trong 1 giây đếm ngược; xác nhận prompt xuất hiện và không có Starting kernel.
+    - Chạy `version`, `help`, `printenv stdin stdout stderr`; xác nhận stdin, stdout, stderr đều là serial và lệnh
+      được echo đúng.
+    - Chạy `fdt addr ${fdtcontroladdr}` rồi `fdt print /chosen stdout-path`; xác nhận trỏ tới uart0 tại serial@10020000.
+    - 'Trường hợp âm: đổi terminal sang 57600 baud và reset; xác nhận không đọc được log; đổi lại 115200.'
+    - Không bấm phím trong lúc đếm ngược; xác nhận U-Boot tự chạy bootcmd và prompt không xuất hiện trước đó.
+    expected: Log đầy đủ ở 115200 với đúng thứ tự banner, model, nhận dạng board, đếm ngược; prompt chỉ xuất hiện
+      khi bấm phím; stdout-path trỏ serial@10020000; sai baud không có log đọc được; không bấm phím thì không có
+      prompt và boot tiếp tục. Đối chiếu với UBOOT-SR-HW-001.
+    automation: MANUAL
+    evidence_required: Raw UART log có timestamp từ reset đến khi kết thúc test; board ID và revision; commit U-Boot
+      (`git rev-parse HEAD`) và trạng thái dirty; SHA-256 của `u-boot.bin`, DTB, Image và initramfs đã nạp; giá
+      trị đọc được từ các lệnh `printenv`, `md`, `bdinfo` chép nguyên văn. Kèm ảnh cấu hình terminal.
+    status: NOT RUN
+  - id: UBOOT-ST-HW-002
+    title: Kiểm tra truy cập PS QSPI cho artifact và external SPI NOR cho Environment đúng bus và CS
+    objective: 'Chứng minh UBOOT-SR-HW-002: đọc artifact qua PS QSPI aperture 0xc0000000 và đọc, ghi Environment
+      trên SPI NOR bus 1 CS 0 trả dữ liệu đúng hoặc mã lỗi; không dùng nhầm bus hoặc CS.'
+    verifies:
+    - UBOOT-SR-HW-002
+    env: 'S2: Board mục tiêu, cố ý gây lỗi'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Artifact chuẩn trên PS QSPI, Environment hợp lệ trên external SPI
+      NOR. Board ở prompt.'
+    steps:
+    - Chạy `sf probe 1:0`; chép tên chip và dung lượng. Chạy `sf probe 0:0`; ghi nhận kết quả (PS QSPI qua driver
+      zynqmp-qspi).
+    - Chạy `sf probe 1:0` rồi `sf read 0x88000000 0x700000 0x40` và `md.l 0x88000000 4`; đối chiếu với dump Environment
+      trên host.
+    - Chạy `md.l 0xc0500000 4`; xác nhận magic FDT; nếu `sf probe 0:0` thành công thì `sf read 0x88100000 0x500000
+      0x40` rồi `cmp.l 0x88100000 0xc0500000 0x10`.
+    - Chạy `sf probe 1:0`, `sf read 0x88200000 0x7f0000 0x100`, `sf write 0x88200000 0x7f0000 0x100` sau khi `sf
+      erase 0x7f0000 0x10000` trên vùng thử nghiệm không dùng; `sf read 0x88300000 0x7f0000 0x100` và `cmp.b 0x88200000
+      0x88300000 0x100`.
+    - 'Trường hợp âm: `sf probe 1:1` và `sf probe 2:0`; ghi thông báo lỗi và `echo $?`.'
+    - 'Trường hợp âm: `sf read 0x88000000 0x1000000 0x100` với offset vượt dung lượng chip; ghi thông báo và mã
+      trả về.'
+    expected: bus 1 CS 0 probe ra chip SPI NOR đúng; dữ liệu đọc tại 0x700000 khớp dump Environment; aperture 0xc0500000
+      trả magic FDT và khớp dữ liệu đọc bằng `sf read` offset 0x500000 nếu PS QSPI probe được; ghi rồi đọc lại khớp
+      byte; probe bus hoặc CS không có thiết bị báo Failed to initialize SPI flash và trả khác 0; đọc ngoài dung
+      lượng báo lỗi, không trả dữ liệu giả. Đối chiếu với UBOOT-SR-HW-002.
+    automation: MANUAL
+    evidence_required: Raw UART log có timestamp từ reset đến khi kết thúc test; board ID và revision; commit U-Boot
+      (`git rev-parse HEAD`) và trạng thái dirty; SHA-256 của `u-boot.bin`, DTB, Image và initramfs đã nạp; giá
+      trị đọc được từ các lệnh `printenv`, `md`, `bdinfo` chép nguyên văn. Kèm dump vùng 0x7f0000 trước và sau khi
+      ghi.
+    status: NOT RUN
+  - id: UBOOT-ST-HW-003
+    title: Kiểm tra giao tiếp eMMC theo controller, Device Tree, partition và driver được cấu hình
+    objective: 'Chứng minh UBOOT-SR-HW-003: eMMC chỉ được coi khả dụng khi controller probe, partition đọc được
+      và thao tác đọc block thành công; baseline không có implementation nên verdict giữ BLOCKED.'
+    verifies:
+    - UBOOT-SR-HW-003
+    env: 'S1: Board mục tiêu, artifact chuẩn'
+    precond: 'BLOCKED: CONFIG_MMC tắt, không có node eMMC controller trong Device Tree và chưa có partition layout
+      được duyệt. Khi chạy được: build có MMC, Device Tree có node controller với clock và pinmux, eMMC đã ghi partition.
+      Baseline: chỉ ghi nhận lệnh `mmc` không tồn tại.'
+    steps:
+    - 'Baseline: chạy `mmc info` và `mmc list`; ghi thông báo Unknown command.'
+    - 'Profile eMMC: `mmc list`, `mmc dev 0`, `mmc info`; chép tên controller, bus width, tốc độ, dung lượng.'
+    - Chạy `mmc part`; chép bảng partition; chạy `mmc read 0x88000000 0 0x10` rồi `md.l 0x88000000 8`; so với 8
+      KiB đầu của image eMMC trên host.
+    - Chạy `mmc read 0x88000000 0xffffffff 1` với LBA vượt dung lượng thiết bị; ghi mã lỗi.
+    - 'Trường hợp âm: ngắt chip select hoặc tháo eMMC theo hướng dẫn phần cứng rồi `mmc dev 0`; ghi thông báo lỗi
+      và xác nhận boot policy không coi eMMC khả dụng.'
+    expected: 'Baseline: lệnh `mmc` không có; menu eMMC báo unavailable. Profile eMMC: controller và partition hiển
+      thị đúng, dữ liệu đọc khớp image; LBA ngoài dung lượng và thiếu thiết bị trả lỗi của subsystem mmc, không
+      handoff. Đối chiếu với UBOOT-SR-HW-003.'
+    automation: MANUAL
+    evidence_required: 'Khi còn BLOCKED chỉ lưu biên bản review thiết kế và lý do chặn. Khi chạy được: raw UART
+      log, register trace của giao tiếp liên quan, artifact và hash, cấu hình profile, commit U-Boot, board ID và
+      revision.'
+    status: BLOCKED
+  - id: UBOOT-ST-HW-004
+    title: Kiểm tra đọc MAC address từ EEPROM qua I2C theo bus, địa chỉ slave và offset đã cấu hình
+    objective: 'Chứng minh UBOOT-SR-HW-004: I2C dùng đúng bus, slave và offset; MAC chỉ được chấp nhận khi đọc đủ
+      6 byte hợp lệ; lỗi bus, slave hoặc offset trả mã lỗi và MAC không được dùng.'
+    verifies:
+    - UBOOT-SR-HW-004
+    env: 'S1: Board mục tiêu, artifact chuẩn'
+    precond: 'BLOCKED: Baseline không có driver I2C, không có node I2C và EEPROM trong Device Tree; bus, địa chỉ
+      slave và offset MAC là TBD_HW. Khi chạy được: Device Tree có node I2C controller và EEPROM, build có CMD_I2C,
+      biết bus, slave (TBD_HW) và offset MAC (TBD_HW); EEPROM đã ghi MAC thử nghiệm đã biết.'
+    steps:
+    - Chạy `i2c bus` và `i2c dev <bus TBD_HW>`; chạy `i2c probe`; xác nhận slave EEPROM có trong danh sách.
+    - Chạy `i2c md <slave TBD_HW> <offset TBD_HW> 6`; so 6 byte với MAC đã ghi.
+    - Chạy lệnh của profile nạp MAC vào Environment (TBD_PRODUCT) rồi `printenv ethaddr`; so với 6 byte đọc được.
+    - 'Trường hợp âm: `i2c md <slave sai> <offset TBD_HW> 6`; ghi thông báo lỗi và xác nhận ethaddr không bị thay
+      đổi.'
+    - 'Trường hợp âm: ghi EEPROM 6 byte ff bằng `i2c mw` trên vùng thử nghiệm rồi đọc lại; xác nhận MAC toàn ff
+      bị từ chối và ethaddr không được đặt.'
+    expected: Probe thấy slave đúng; 6 byte MAC khớp giá trị thử; ethaddr chỉ được đặt từ dữ liệu hợp lệ; slave
+      sai trả lỗi I2C và MAC toàn ff hoặc thiếu byte không được chấp nhận. Đối chiếu với UBOOT-SR-HW-004.
+    automation: MANUAL
+    evidence_required: 'Khi còn BLOCKED chỉ lưu biên bản review thiết kế và lý do chặn. Khi chạy được: raw UART
+      log, register trace của giao tiếp liên quan, artifact và hash, cấu hình profile, commit U-Boot, board ID và
+      revision.'
+    status: BLOCKED
+  - id: UBOOT-ST-HW-005
+    title: Kiểm tra giao tiếp với CSU qua mailbox và MMIO khi secure boot được bật
+    objective: Kiểm trên board U-Boot dùng MMIO 32-bit, polling RSP_READY và ACK cho mỗi giao dịch RoT; không dùng
+      WFI/IRQ.
+    verifies:
+    - UBOOT-SR-HW-005
+    env: 'S1: Board mục tiêu, artifact chuẩn'
+    precond: 'BLOCKED: U-Boot baseline chưa tích hợp RoT client (driver mailbox mới chạy cosim, chưa lên board);
+      RoT-FW giới hạn image KERNEL 64 KiB và window DDR của profile SOVRA chưa chứa được FIT thật, còn từ chối FIT_META
+      ở step 3; mailbox base/PMP, cache coherency, timeout, số lần thử lại chưa chốt; VERIFY_IMAGE length 4/32 còn
+      mâu thuẫn OP-13. Chưa có board evidence. Khi có U-Boot RoT client và mô hình mailbox: dùng đúng profile, hợp
+      đồng RoT và vector lỗi đã duyệt; ghi cấu hình, commit, artifact hash và raw log.'
+    steps:
+    - Ghi trace 32-bit MMIO của REPORT_STAGE_COMPLETE và VERIFY_IMAGE; đối chiếu CMD cuối và protocol=1.
+    - Cho RoT trả pass, fail và response sai; xác nhận RSP_ACK xuất hiện cả khi lỗi.
+    - 'Mất response: xác nhận timeout/ABORT và không có Linux handoff.'
+    expected: Chỉ STATUS sạch và info=0 mới cho tiếp; mọi lỗi, timeout hoặc malformed response đều dừng. Đối chiếu
+      với UBOOT-SR-HW-005.
+    automation: MANUAL
+    evidence_required: 'Khi còn BLOCKED chỉ lưu biên bản review thiết kế và lý do chặn. Khi chạy được: raw UART
+      log, register trace của giao tiếp liên quan, artifact và hash, cấu hình profile, commit U-Boot, board ID và
+      revision.'
+    status: BLOCKED
+- heading: Nhóm testcase bảo mật
+  level: 2
+  role: test_cases
+  items:
+  - id: UBOOT-ST-SEC-001
+    title: Kiểm tra U-Boot gửi yêu cầu xác thực image tới CSU trước Linux handoff
+    objective: Chứng minh RoT xác thực toàn bộ FIT Linux bằng một VERIFY_IMAGE sau report stage hợp lệ, với RoT
+      manifest bọc ngoài FIT.
+    verifies:
+    - UBOOT-SR-SEC-001
+    env: 'S1: Board mục tiêu, artifact chuẩn'
+    precond: 'BLOCKED: U-Boot baseline chưa tích hợp RoT client (driver mailbox mới chạy cosim, chưa lên board);
+      RoT-FW giới hạn image KERNEL 64 KiB và window DDR của profile SOVRA chưa chứa được FIT thật, còn từ chối FIT_META
+      ở step 3; mailbox base/PMP, cache coherency, timeout, số lần thử lại chưa chốt; VERIFY_IMAGE length 4/32 còn
+      mâu thuẫn OP-13. Chưa có board evidence. Khi có U-Boot RoT client và mô hình mailbox: dùng đúng profile, hợp
+      đồng RoT và vector lỗi đã duyệt; ghi cấu hình, commit, artifact hash và raw log.'
+    steps:
+    - Kiểm GET_BOOT_STATE trả STEP_3_OK và next_step 4 sau REPORT(3).
+    - Copy file FIT đã ký RoT tới fit_addr - region_len (0x80 khi khóa nằm trong efuse); ghi trace VERIFY_IMAGE
+      0x0101 với ADDR1 bằng địa chỉ đó.
+    - Xác nhận START=0, core_id=0xFF, ADDR2=0 và không gọi bootm trước response PASS.
+    - Sửa một byte lần lượt trong Kernel, DTB, initramfs của FIT; xác nhận mỗi lần RoT trả SIGNATURE_INVALID.
+    - Lặp với file ký kèm public key (region_len 0xA0); xác nhận ADDR1 bằng fit_addr - 0xA0 và RoT trả PASS.
+    expected: Một VERIFY_IMAGE phủ toàn bộ FIT với cả hai region_len; sửa bất kỳ subimage nào đều bị RoT từ chối
+      và không handoff. Đối chiếu với UBOOT-SR-SEC-001.
+    automation: MANUAL
+    evidence_required: 'Khi còn BLOCKED chỉ lưu biên bản review thiết kế và lý do chặn. Khi chạy được: raw UART
+      log, register trace của giao tiếp liên quan, artifact và hash, cấu hình profile, commit U-Boot, board ID và
+      revision.'
+    status: BLOCKED
+  - id: UBOOT-ST-SEC-002
+    title: Kiểm tra U-Boot tiếp tục boot khi CSU trả xác thực thành công và response hợp lệ
+    objective: Chứng minh Linux handoff chỉ xảy ra khi cùng giao dịch VERIFY_IMAGE có RSP_READY=1, ERROR/ERR_CAT/WR_REJECT=0,
+      RSP_LEN=4 và info=0.
+    verifies:
+    - UBOOT-SR-SEC-002
+    env: 'S1: Board mục tiêu, artifact chuẩn'
+    precond: 'BLOCKED: U-Boot baseline chưa tích hợp RoT client (driver mailbox mới chạy cosim, chưa lên board);
+      RoT-FW giới hạn image KERNEL 64 KiB và window DDR của profile SOVRA chưa chứa được FIT thật, còn từ chối FIT_META
+      ở step 3; mailbox base/PMP, cache coherency, timeout, số lần thử lại chưa chốt; VERIFY_IMAGE length 4/32 còn
+      mâu thuẫn OP-13. Chưa có board evidence. Khi có U-Boot RoT client và mô hình mailbox: dùng đúng profile, hợp
+      đồng RoT và vector lỗi đã duyệt; ghi cấu hình, commit, artifact hash và raw log.'
+    steps:
+    - Chạy vector FIT ký hợp lệ, ghi STATUS và info raw.
+    - Xác nhận ACK và kênh về IDLE trước handoff; ghi fit_addr đã verify và địa chỉ bootm dùng.
+    - Thay từng bit lỗi và info để xác nhận không handoff.
+    - Ký FIT với load_address khác fit_addr; xác nhận U-Boot từ chối trước VERIFY_IMAGE hoặc trước `bootm`, không
+      boot vùng RoT không xác thực.
+    - Ghi trace bus từ PASS tới khi `bootm` copy xong; xác nhận không có lần ghi nào vào vùng FIT (policy KERNEL
+      không khóa vùng).
+    expected: Chỉ vector status/response sạch mới tới Linux; `bootm` dùng đúng vùng RoT đã xác thực; không có request
+      ID trên wire. Đối chiếu với UBOOT-SR-SEC-002.
+    automation: MANUAL
+    evidence_required: 'Khi còn BLOCKED chỉ lưu biên bản review thiết kế và lý do chặn. Khi chạy được: raw UART
+      log, register trace của giao tiếp liên quan, artifact và hash, cấu hình profile, commit U-Boot, board ID và
+      revision.'
+    status: BLOCKED
+  - id: UBOOT-ST-SEC-003
+    title: Kiểm tra U-Boot không chuyển quyền sang image khi CSU trả xác thực thất bại
+    objective: Chứng minh chữ ký/rollback lỗi bị từ chối trong RoT-FW production và U-Boot không handoff sau response
+      lỗi.
+    verifies:
+    - UBOOT-SR-SEC-003
+    env: 'S1: Board mục tiêu, artifact chuẩn'
+    precond: 'BLOCKED: U-Boot baseline chưa tích hợp RoT client (driver mailbox mới chạy cosim, chưa lên board);
+      RoT-FW giới hạn image KERNEL 64 KiB và window DDR của profile SOVRA chưa chứa được FIT thật, còn từ chối FIT_META
+      ở step 3; mailbox base/PMP, cache coherency, timeout, số lần thử lại chưa chốt; VERIFY_IMAGE length 4/32 còn
+      mâu thuẫn OP-13. Chưa có board evidence. Khi có U-Boot RoT client và mô hình mailbox: dùng đúng profile, hợp
+      đồng RoT và vector lỗi đã duyệt; ghi cấu hình, commit, artifact hash và raw log.'
+    steps:
+    - Xác nhận RoT-FW được build production; ghi hash firmware và lifecycle.
+    - Dùng FIT sai chữ ký, key không tin cậy và monotonic_version thấp hơn OTP; ghi STATUS/ERR_CAT/info.
+    - Xác nhận U-Boot không gọi booti/bootm và không fallback.
+    - Nếu thử development firmware, đánh dấu riêng kết quả vì development có thể bỏ qua ba verdict xác thực.
+    expected: Production từ chối ba vector và không handoff; mỗi lần console in một dòng lỗi có STATUS, ERR_CAT,
+      info và nhóm lỗi (firmware, cách gọi, phía RoT) theo bảng phân loại của DD; development PASS không được dùng
+      làm bằng chứng secure boot. Đối chiếu với UBOOT-SR-SEC-003.
+    automation: MANUAL
+    evidence_required: 'Khi còn BLOCKED chỉ lưu biên bản review thiết kế và lý do chặn. Khi chạy được: raw UART
+      log, register trace của giao tiếp liên quan, artifact và hash, cấu hình profile, commit U-Boot, board ID và
+      revision.'
+    status: BLOCKED
+  - id: UBOOT-ST-SEC-004
+    title: Kiểm tra xử lý timeout khi CSU không trả kết quả trong thời gian cho phép
+    objective: Chứng minh timeout hữu hạn của mailbox RoT dẫn tới ABORT và chặn Linux handoff.
+    verifies:
+    - UBOOT-SR-SEC-004
+    env: 'S1: Board mục tiêu, artifact chuẩn'
+    precond: 'BLOCKED: U-Boot baseline chưa tích hợp RoT client (driver mailbox mới chạy cosim, chưa lên board);
+      RoT-FW giới hạn image KERNEL 64 KiB và window DDR của profile SOVRA chưa chứa được FIT thật, còn từ chối FIT_META
+      ở step 3; mailbox base/PMP, cache coherency, timeout, số lần thử lại chưa chốt; VERIFY_IMAGE length 4/32 còn
+      mâu thuẫn OP-13. Chưa có board evidence. Khi có U-Boot RoT client và mô hình mailbox: dùng đúng profile, hợp
+      đồng RoT và vector lỗi đã duyệt; ghi cấu hình, commit, artifact hash và raw log.'
+    steps:
+    - Cho BUSY giữ 1 trước CMD; xác nhận không gửi CMD và trả timeout.
+    - Cho request đã gửi nhưng không có RSP_READY; xác nhận ghi CTRL.ABORT.
+    - Cho response đến đồng thời ABORT; xác nhận ACK response, chờ IDLE nhưng vẫn trả timeout.
+    expected: Không có booti/bootm sau timeout; thời gian cụ thể TBD_PRODUCT và race cần RoT/HW chốt. Đối chiếu
+      với UBOOT-SR-SEC-004.
+    automation: MANUAL
+    evidence_required: 'Khi còn BLOCKED chỉ lưu biên bản review thiết kế và lý do chặn. Khi chạy được: raw UART
+      log, register trace của giao tiếp liên quan, artifact và hash, cấu hình profile, commit U-Boot, board ID và
+      revision.'
+    status: BLOCKED
+  - id: UBOOT-ST-SEC-005
+    title: Kiểm tra tính hợp lệ của response từ CSU trước khi quyết định tiếp tục boot
+    objective: Kiểm response sai độ dài, ERR_CAT, WR_REJECT hoặc info khác 0 bị từ chối.
+    verifies:
+    - UBOOT-SR-SEC-005
+    env: 'S1: Board mục tiêu, artifact chuẩn'
+    precond: 'BLOCKED: U-Boot baseline chưa tích hợp RoT client (driver mailbox mới chạy cosim, chưa lên board);
+      RoT-FW giới hạn image KERNEL 64 KiB và window DDR của profile SOVRA chưa chứa được FIT thật, còn từ chối FIT_META
+      ở step 3; mailbox base/PMP, cache coherency, timeout, số lần thử lại chưa chốt; VERIFY_IMAGE length 4/32 còn
+      mâu thuẫn OP-13. Chưa có board evidence. Khi có U-Boot RoT client và mô hình mailbox: dùng đúng profile, hợp
+      đồng RoT và vector lỗi đã duyệt; ghi cấu hình, commit, artifact hash và raw log.'
+    steps:
+    - Tạo response RSP_LEN 0/3/8, ERROR=1, ERR_CAT khác 0, WR_REJECT=1 và info khác 0.
+    - Xác nhận U-Boot ACK response và không gọi booti/bootm cho từng vector.
+    expected: Từng vector bị từ chối, được ACK và không handoff. Đối chiếu với UBOOT-SR-SEC-005.
+    automation: MANUAL
+    evidence_required: 'Khi còn BLOCKED chỉ lưu biên bản review thiết kế và lý do chặn. Khi chạy được: raw UART
+      log, register trace của giao tiếp liên quan, artifact và hash, cấu hình profile, commit U-Boot, board ID và
+      revision.'
+    status: BLOCKED
+  - id: UBOOT-ST-SEC-006
+    title: Kiểm tra manifest và image được kiểm format, địa chỉ và kích thước trước khi gửi request
+    objective: Phân biệt tiền kiểm buffer của U-Boot với kiểm header/chữ ký/rollback của RoT.
+    verifies:
+    - UBOOT-SR-SEC-006
+    env: 'S1: Board mục tiêu, artifact chuẩn'
+    precond: 'BLOCKED: U-Boot baseline chưa tích hợp RoT client (driver mailbox mới chạy cosim, chưa lên board);
+      RoT-FW giới hạn image KERNEL 64 KiB và window DDR của profile SOVRA chưa chứa được FIT thật, còn từ chối FIT_META
+      ở step 3; mailbox base/PMP, cache coherency, timeout, số lần thử lại chưa chốt; VERIFY_IMAGE length 4/32 còn
+      mâu thuẫn OP-13. Chưa có board evidence. Khi có U-Boot RoT client và mô hình mailbox: dùng đúng profile, hợp
+      đồng RoT và vector lỗi đã duyệt; ghi cấu hình, commit, artifact hash và raw log.'
+    steps:
+    - Đưa ADDR1 không căn 8 byte hoặc ngoài DDR; xác nhận U-Boot không gửi CMD.
+    - Gửi header 0x40 byte sai magic, header CRC, image_type, key slot hoặc chữ ký; quan sát RoT trả lỗi và U-Boot
+      fail closed.
+    - Thay riêng image_crc32; ghi nhận đây là trường thông tin, không là điều kiện RoT PASS.
+    - Dùng FIT lớn hơn giới hạn image của RoT-FW (CONFIG_ROT_MAX_IMAGE_LEN, hiện 0x10000) hoặc fit_addr ngoài window
+      của profile; xác nhận RoT trả lỗi nhóm cách gọi (RANGE), U-Boot ghi GET_BOOT_STATE vào log và không handoff.
+    expected: U-Boot chặn tham số/buffer sai; RoT chặn lỗi manifest/chữ ký theo cấu hình production; CRC payload
+      không được dùng làm oracle bảo mật. Đối chiếu với UBOOT-SR-SEC-006.
+    automation: MANUAL
+    evidence_required: 'Khi còn BLOCKED chỉ lưu biên bản review thiết kế và lý do chặn. Khi chạy được: raw UART
+      log, register trace của giao tiếp liên quan, artifact và hash, cấu hình profile, commit U-Boot, board ID và
+      revision.'
+    status: BLOCKED
+  - id: UBOOT-ST-SEC-007
+    title: Kiểm tra không fallback sang image chưa xác thực trong secure boot flow
+    objective: 'Chứng minh UBOOT-SR-SEC-007: sau khi xác thực thất bại, U-Boot không chạy `booti` raw hay image
+      khác chưa xác thực dù boot_targets hay menu còn mục đó.'
+    verifies:
+    - UBOOT-SR-SEC-007
+    env: 'S1: Board mục tiêu, artifact chuẩn'
+    precond: 'BLOCKED: Chưa có profile secure boot trong U-Boot; số lần thử lại sau VERIFY_IMAGE FAIL chưa chốt
+      (TBD_PRODUCT). Profile secure với FIT đã ký và đồng thời artifact raw hợp lệ vẫn còn trên QSPI tại 0xc0500000,
+      0xc0600000, 0xc1a00000.'
+    steps:
+    - Nạp FIT có chữ ký sai; chạy lệnh boot của profile secure; ghi console tới khi về prompt.
+    - Chạy `printenv boot_targets` và `printenv bootcmd`; chép giá trị của profile secure.
+    - Chạy `run distro_bootcmd` của profile secure sau lỗi; đếm số lần ERROR và tìm chuỗi boot_qspi, booti trong
+      log.
+    - Chạy `bootmenu 5` và chọn từng mục; ghi console.
+    - Reset và để autoboot chạy với FIT sai; quan sát toàn bộ log tới khi dừng.
+    - 'Nếu policy cho thử lại N lần: đếm số VERIFY_IMAGE trong trace mailbox, xác nhận mỗi lần thử đều nạp lại cùng
+      file từ QSPI và gửi VERIFY_IMAGE mới; mặc định N bằng 0.'
+    expected: Không có dòng Starting kernel ở mọi bước; không có lệnh `booti` được gọi sau lỗi xác thực; menu hoặc
+      autoboot không mở đường raw; số lần VERIFY_IMAGE bằng 1 + N và không có image khác được thử; console giữ token
+      lỗi bảo mật và prompt. Đối chiếu với UBOOT-SR-SEC-007.
+    automation: MANUAL
+    evidence_required: 'Khi còn BLOCKED chỉ lưu biên bản review thiết kế và lý do chặn. Khi chạy được: raw UART
+      log, register trace của giao tiếp liên quan, artifact và hash, cấu hình profile, commit U-Boot, board ID và
+      revision.'
+    status: BLOCKED
+  - id: UBOOT-ST-SEC-008
+    title: Kiểm tra U-Boot báo cáo hoàn thành boot stage bằng command đã duyệt khi profile yêu cầu
+    objective: Xác nhận U-Boot gửi REPORT_STAGE_COMPLETE(3) như giao dịch mailbox đầu tiên, trước GET_VERSION, GET_BOOT_STATE
+      và VERIFY_IMAGE.
+    verifies:
+    - UBOOT-SR-SEC-008
+    env: 'S1: Board mục tiêu, artifact chuẩn'
+    precond: 'BLOCKED: U-Boot baseline chưa tích hợp RoT client (driver mailbox mới chạy cosim, chưa lên board);
+      RoT-FW giới hạn image KERNEL 64 KiB và window DDR của profile SOVRA chưa chứa được FIT thật, còn từ chối FIT_META
+      ở step 3; mailbox base/PMP, cache coherency, timeout, số lần thử lại chưa chốt; VERIFY_IMAGE length 4/32 còn
+      mâu thuẫn OP-13. Chưa có board evidence. Khi có U-Boot RoT client và mô hình mailbox: dùng đúng profile, hợp
+      đồng RoT và vector lỗi đã duyệt; ghi cấu hình, commit, artifact hash và raw log.'
+    steps:
+    - Ghi trace mailbox từ lúc U-Boot nhận handoff; xác nhận giao dịch đầu tiên là opcode 0x0105, PARAM[7:0]=3,
+      ADDR1=ADDR2=0.
+    - Xác nhận GET_VERSION và GET_BOOT_STATE chỉ xuất hiện sau report PASS; boot state trả STEP_3_OK, next_step
+      4.
+    - Thử report trùng hoặc sai step; xác nhận INVALID_STATE và không handoff.
+    expected: Report đúng step và là giao dịch đầu tiên; lỗi hoặc report trùng dừng đường secure boot. Đối chiếu
+      với UBOOT-SR-SEC-008.
+    automation: MANUAL
+    evidence_required: 'Khi còn BLOCKED chỉ lưu biên bản review thiết kế và lý do chặn. Khi chạy được: raw UART
+      log, register trace của giao tiếp liên quan, artifact và hash, cấu hình profile, commit U-Boot, board ID và
+      revision.'
+    status: BLOCKED
+- heading: Nhóm testcase xử lý lỗi
+  level: 2
+  role: test_cases
+  items:
+  - id: UBOOT-ST-ERR-001
+    title: Kiểm tra phát hiện lỗi khi không truy cập được boot source đã chọn
+    objective: 'Chứng minh UBOOT-SR-ERR-001: khi nguồn QSPI không probe được, đọc lỗi hoặc trả dữ liệu không hợp
+      lệ, U-Boot ghi mã lỗi gắn với source và bước thao tác, không handoff bằng dữ liệu đó.'
+    verifies:
+    - UBOOT-SR-ERR-001
+    env: 'S2: Board mục tiêu, cố ý gây lỗi'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Artifact chuẩn trên QSPI; có vùng QSPI đã xoá (toàn 0xff) để trỏ
+      tới, ví dụ offset 0x03f00000 tương ứng 0xc3f00000; board ở prompt; không `saveenv`.'
+    steps:
+    - Chạy `md.l 0xc3f00000 4`; xác nhận vùng toàn 0xffffffff.
+    - Chạy `setenv qspi_dtb_addr 0xc3f00000` rồi `run boot_qspi`; ghi console, `echo $?`, `printenv boot_errmsg`.
+    - Reset; chạy `setenv qspi_kernel_addr 0xc3f00000` rồi `run boot_qspi`; ghi console và boot_errmsg.
+    - Chạy `sf probe 1:1`; ghi thông báo và `echo $?` để ghi nhận lỗi probe của SPI NOR.
+    - 'Nếu phần cứng cho phép: tháo hoặc ngắt external SPI NOR, reset và ghi log dòng Loading Environment; sau đó
+      lắp lại.'
+    expected: 'Bước 2: ERROR với token no_valid_dtb_at_0xc3f00000. Bước 3: ERROR với token no_riscv_image_at_0xc3f00000.
+      Cả hai trả khác 0, không có cp.b hay Starting kernel. Bước 4: Failed to initialize SPI flash. Bước 5: U-Boot
+      in lỗi nạp Environment và dùng default, không treo. Đối chiếu với UBOOT-SR-ERR-001.'
+    automation: MANUAL
+    evidence_required: Raw UART log có timestamp từ reset đến khi kết thúc test; board ID và revision; commit U-Boot
+      (`git rev-parse HEAD`) và trạng thái dirty; SHA-256 của `u-boot.bin`, DTB, Image và initramfs đã nạp; giá
+      trị đọc được từ các lệnh `printenv`, `md`, `bdinfo` chép nguyên văn.
+    status: NOT RUN
+  - id: UBOOT-ST-ERR-002
+    title: Kiểm tra phát hiện lỗi khi không tải hoặc phân tích được boot image hợp lệ
+    objective: 'Chứng minh UBOOT-SR-ERR-002: Image magic sai, DTB thiếu thuộc tính initrd hoặc FDT header hỏng làm
+      U-Boot dừng trước handoff với nguyên nhân phân tích được và không báo thành công.'
+    verifies:
+    - UBOOT-SR-ERR-002
+    env: 'S2: Board mục tiêu, cố ý gây lỗi'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Artifact chuẩn trên QSPI; vùng 0x88000000 dùng để tạo DTB sửa;
+      board ở prompt; không `saveenv`.'
+    steps:
+    - Chạy `setenv qspi_kernel_addr 0xc0500000` (trỏ vào DTB thay vì Image) rồi `run boot_qspi`; ghi console và
+      `printenv boot_errmsg`.
+    - Reset. Chạy `fdt addr 0xc0500000`, `fdt header get fdt_size totalsize`, `cp.b 0xc0500000 0x88000000 ${fdt_size}`,
+      `fdt addr 0x88000000`, `fdt rm /chosen linux,initrd-start`.
+    - Chạy `setenv qspi_dtb_addr 0x88000000` rồi `run boot_qspi`; ghi console và boot_errmsg.
+    - Reset. Chạy `cp.b 0xc0500000 0x88000000 ${fdt_size}` rồi `mw.l 0x88000000 0x0 1` để phá magic FDT; `setenv
+      qspi_dtb_addr 0x88000000`; `run boot_qspi`.
+    - Với mỗi trường hợp chạy `echo $?` và tìm chuỗi Starting kernel trong log.
+    expected: 'Bước 1: token no_riscv_image_at_0xc0500000. Bước 3: token initrd_size_missing_in_source_dtb. Bước
+      4: token no_valid_dtb_at_0x88000000. Mọi trường hợp trả khác 0, không có Starting kernel, không có cp.b sang
+      vùng đích. Đối chiếu với UBOOT-SR-ERR-002.'
+    automation: MANUAL
+    evidence_required: Raw UART log có timestamp từ reset đến khi kết thúc test; board ID và revision; commit U-Boot
+      (`git rev-parse HEAD`) và trạng thái dirty; SHA-256 của `u-boot.bin`, DTB, Image và initramfs đã nạp; giá
+      trị đọc được từ các lệnh `printenv`, `md`, `bdinfo` chép nguyên văn.
+    status: NOT RUN
+  - id: UBOOT-ST-ERR-003
+    title: Kiểm tra thông tin lỗi được in qua UART console với token ổn định
+    objective: 'Chứng minh UBOOT-SR-ERR-003: mỗi lỗi boot in một dòng có tiền tố [VIETTEL SOVRA BOOT] ERROR và token
+      gắn với stage, source, thao tác; cùng lỗi cho cùng token qua các lần chạy.'
+    verifies:
+    - UBOOT-SR-ERR-003
+    env: 'S2: Board mục tiêu, cố ý gây lỗi'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Artifact chuẩn trên QSPI; board ở prompt; không `saveenv`.'
+    steps:
+    - Chạy `setenv qspi_kernel_addr 0xc0f00000` rồi `run boot_qspi` ba lần liên tiếp; chép ba dòng ERROR.
+    - Reset; lặp lại bước 1; so token với lần trước.
+    - Chạy `setenv qspi_dtb_addr 0xc0f00000` rồi `run boot_qspi`; chép dòng ERROR.
+    - Chạy `run boot_fail` trực tiếp sau `setenv boot_errmsg`; ghi dòng in ra khi boot_errmsg rỗng.
+    - 'Đối chiếu từng token với bảng token trong UBOOT-SDD-ERR-003: no_valid_dtb_at_, no_riscv_image_at_, initrd_size_missing_in_source_dtb,
+      booti_returned.'
+    expected: Ba lần chạy cùng cấu hình cho cùng dòng ERROR với no_riscv_image_at_0xc0f00000; lỗi DTB cho no_valid_dtb_at_0xc0f00000;
+      mỗi token có trong bảng UBOOT-SDD-ERR-003. Bước 4 ghi nhận hành vi khi boot_errmsg rỗng; nếu in ERROR trống
+      thì ghi là điểm cần sửa thiết kế vì không chẩn đoán được. Đối chiếu với UBOOT-SR-ERR-003.
+    automation: MANUAL
+    evidence_required: Raw UART log có timestamp từ reset đến khi kết thúc test; board ID và revision; commit U-Boot
+      (`git rev-parse HEAD`) và trạng thái dirty; SHA-256 của `u-boot.bin`, DTB, Image và initramfs đã nạp; giá
+      trị đọc được từ các lệnh `printenv`, `md`, `bdinfo` chép nguyên văn.
+    status: NOT RUN
+  - id: UBOOT-ST-ERR-004
+    title: Kiểm tra Linux handoff bị chặn khi điều kiện boot bắt buộc chưa được đáp ứng
+    objective: 'Chứng minh UBOOT-SR-ERR-004: sau lỗi source, loader hoặc handoff, U-Boot chỉ dừng hoặc fallback
+      theo policy; không tiếp tục `booti` và không tự chuyển sang nguồn ngoài allowlist.'
+    verifies:
+    - UBOOT-SR-ERR-004
+    env: 'S2: Board mục tiêu, cố ý gây lỗi'
+    precond: 'NOT RUN: chưa có kết quả thực thi. Artifact chuẩn trên QSPI; board ở prompt; không `saveenv`.'
+    steps:
+    - Chạy `setenv qspi_dtb_addr 0xc0f00000` rồi `run boot_qspi`; `echo $?`; tìm Starting kernel trong log.
+    - Reset; `setenv qspi_kernel_addr 0xc0f00000`; `run boot_qspi`; `echo $?`; tìm Starting kernel.
+    - Reset; tạo DTB sửa thiếu initrd-start như UBOOT-ST-ERR-002 bước 2 và 3; `run boot_qspi`; `echo $?`.
+    - Reset; `mw.b 0x88000000 0xff 0x100`; `booti 0x81000000 - 0x88000000` sau khi đã `run check_dtb` và copy kernel
+      thủ công bằng `cp.b 0xc0600000 0x81000000 0x100000`; ghi console và `echo $?`.
+    - Sau mỗi bước, chạy `printenv boot_targets` và kiểm log không có cố gắng đọc eMMC, mạng hay JTAG.
+    expected: 'Mọi trường hợp: `echo $?` khác 0, không có Starting kernel, console có dòng ERROR với token tương
+      ứng; bước 4 `booti` trả về với lỗi FDT và prompt quay lại; không có fallback ngoài qspi. Đối chiếu với UBOOT-SR-ERR-004.'
+    automation: MANUAL
+    evidence_required: Raw UART log có timestamp từ reset đến khi kết thúc test; board ID và revision; commit U-Boot
+      (`git rev-parse HEAD`) và trạng thái dirty; SHA-256 của `u-boot.bin`, DTB, Image và initramfs đã nạp; giá
+      trị đọc được từ các lệnh `printenv`, `md`, `bdinfo` chép nguyên văn.
+    status: NOT RUN
+  - id: UBOOT-ST-ERR-005
+    title: Kiểm tra timeout của các giao tiếp quan trọng kết thúc đúng khoảng và vào nhánh lỗi
+    objective: 'Chứng minh UBOOT-SR-ERR-005: mỗi giao tiếp có timeout trong profile (SPI NOR, boot mailbox RoT,
+      network debug) kết thúc trong đúng khoảng đó, ghi trạng thái timeout và không chờ vô hạn.'
+    verifies:
+    - UBOOT-SR-ERR-005
+    env: 'S2: Board mục tiêu, cố ý gây lỗi'
+    precond: 'BLOCKED: Chưa có bảng timeout theo profile cho SPI NOR, boot mailbox RoT và network; baseline chỉ
+      có timeout nội bộ của driver SPI và autoboot delay, chưa có token timeout chuẩn hoá. Khi chạy được: bảng timeout
+      của profile (TBD_PRODUCT) cho từng giao tiếp; RoT-FW thử nghiệm không trả lời hoặc giữ BUSY; khả năng ngắt
+      chip select SPI NOR giữa thao tác; terminal có timestamp mili giây.'
+    steps:
+    - 'Baseline: `sf probe 1:0` rồi ngắt chip select theo hướng dẫn phần cứng và chạy `sf read 0x88000000 0x700000
+      0x20000`; đo thời gian từ lệnh tới thông báo lỗi; ghi nhận token và `echo $?`.'
+    - 'Baseline: reset và đo thời gian đếm ngược autoboot bằng timestamp; so với bootdelay 1 giây với sai số 100
+      ms.'
+    - 'Profile secure: cho RoT không trả lời REPORT_STAGE_COMPLETE rồi VERIFY_IMAGE; đo thời gian từ ghi CMD tới
+      token timeout, xác nhận U-Boot ghi CTRL.ABORT, chờ kênh về IDLE và vẫn trả timeout; so với timeout policy.'
+    - 'Profile debug: `tftpboot 0x88000000 Image` khi rút cáp; đo thời gian tới thông báo lỗi; so với timeout network
+      của profile.'
+    - Với mỗi giao tiếp, xác nhận sau timeout U-Boot về prompt hoặc nhánh xử lý lỗi của policy và không có Starting
+      kernel.
+    expected: Mỗi giao tiếp kết thúc trong khoảng timeout của bảng profile với sai số đã ghi; console in token timeout
+      gắn với giao tiếp; không chờ vô hạn; không handoff. Trên baseline, bước 1 và 2 chỉ ghi nhận giá trị đo được
+      để lập bảng timeout, không ghi đạt. Đối chiếu với UBOOT-SR-ERR-005.
+    automation: MANUAL
+    evidence_required: 'Khi còn BLOCKED chỉ lưu biên bản review thiết kế và lý do chặn. Khi chạy được: raw UART
+      log, register trace của giao tiếp liên quan, artifact và hash, cấu hình profile, commit U-Boot, board ID và
+      revision. Kèm bảng thời gian đo với timestamp.'
+    status: BLOCKED
+  - id: UBOOT-ST-ERR-006
+    title: Kiểm recovery sau khi hết boot source
+    objective: Kiểm hết nguồn được phép thì in đủ nguyên nhân theo nguồn và chuyển recovery, không có Linux handoff
+      sai.
+    verifies:
+    - UBOOT-SR-ERR-006
+    env: 'S2: Board mục tiêu, cố ý gây lỗi'
+    precond: 'BLOCKED: Recovery target, thứ tự nguồn và retry budget chưa được duyệt. Board và artifact lỗi của
+      từng nguồn trong allowlist; log UART từ reset.'
+    steps:
+    - Làm lỗi từng source theo thứ tự policy và ghi source/cause.
+    - Sau nguồn cuối xác nhận không booti/bootm image lỗi và vào recovery target.
+    - Thử source ngoài allowlist; xác nhận không được chọn.
+    expected: Log có đủ nguồn và nguyên nhân, không handoff sai, recovery đúng target. Đối chiếu với UBOOT-SR-ERR-006.
+    automation: MANUAL
+    evidence_required: 'Khi còn BLOCKED chỉ lưu biên bản review thiết kế và lý do chặn. Khi chạy được: raw UART
+      log, register trace của giao tiếp liên quan, artifact và hash, cấu hình profile, commit U-Boot, board ID và
+      revision.'
+    status: BLOCKED
+- heading: Đối chiếu thiết kế và kiểm thử
+  role: allocation
+  body:
+  - allocation:
+      of: SR
+      by: ST
+      field: verifies
+      caption: Liên kết SR đến ST
+      cols:
+      - UBOOT-SR
+      - Tên
+      - UBOOT-ST
+      widths:
+      - 4.0
+      - 6.2
+      - 6.3
+      all: true
+- heading: Thuật ngữ và viết tắt
+  role: glossary
+  body:
+  - glossary: auto

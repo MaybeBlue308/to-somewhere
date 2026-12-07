@@ -1,0 +1,52 @@
+digraph RotMailboxArchitecture {
+  // Kết nối U-Boot S-mode với RoT-FW qua boot mailbox n = 0 và DDR dùng chung.
+  // Trái: khối U-Boot (nét đứt: chưa có trong baseline). Giữa: DDR và thanh ghi mailbox. Phải: RoT-FW (rot/src), gọi từ dưới lên.
+  graph [rankdir=TB, splines=spline, nodesep=0.28, ranksep=0.36, pad=0.2, newrank=true, bgcolor=white];
+  node [shape=box, style="rounded,filled", color="#000000", fillcolor="#DAE8FC", fontcolor="#1F4E79", penwidth=1.3, margin="0.1,0.07", width=2.0];
+  edge [color="#000000", penwidth=1.3, arrowsize=0.75, fontcolor="#000000"];
+
+  subgraph cluster_ub {
+    label="U-Boot, S-mode"; labeljust=l; style="rounded,filled"; color="#000000"; fillcolor="#FFFFFF"; fontcolor="#000000"; margin=10; fontname="Arial Bold";
+    node [style="rounded,dashed,filled", fillcolor="#FFF2CC", color="#000000", fontcolor="#7F6000"];
+    loader [label="Image Loader\nnạp file FIT đã ký", style="rounded,filled", color="#000000", fillcolor="#DAE8FC", fontcolor="#1F4E79", fontname="Arial Bold"];
+    gate   [label="Security Gate\nPASS mới cho bootm go", fontname="Arial Bold"];
+    bsc    [label="Boot Service Client\nREPORT, VERIFY, GET_*", fontname="Arial Bold"];
+    mc     [label="Mailbox Client\nrot_submit, polling\ntimeout, ABORT, RSP_ACK", fontname="Arial Bold"];
+    loader -> gate -> bsc -> mc [color="#000000"];
+  }
+
+  ddr [shape=plain, label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="5" color="#000000" bgcolor="#DAE8FC">
+      <tr><td><font color="#1F4E79"><b>DDR dùng chung</b></font></td></tr>
+      <tr><td border="1" sides="t" color="#000000" align="left" balign="left"><font color="#1F4E79"><b>ADDR1 = fit_addr - region_len<br align="left"/>header, key nếu có, chữ ký<br align="left"/></b></font></td></tr>
+      <tr><td border="1" sides="t" color="#000000" align="left" balign="left"><font color="#1F4E79"><b>fit_addr = load_address<br align="left"/>FIT: Kernel, DTB, initramfs<br align="left"/></b></font></td></tr>
+    </table>>];
+
+  mbx [shape=plain, label=<
+    <table border="1" cellborder="0" cellspacing="0" cellpadding="4" color="#000000" bgcolor="#FFF2CC">
+      <tr><td colspan="2"><font color="#7F6000"><b>Boot mailbox n = 0</b></font></td></tr>
+      <tr><td colspan="2"><font color="#7F6000"><b>APP_ROT_BASE: TBD_HW</b></font></td></tr>
+      <tr><td border="1" sides="t" color="#000000" align="left" balign="left"><font color="#7F6000"><b>0x00 CMD</b></font></td><td border="1" sides="t" color="#000000" align="left" balign="left"><font color="#7F6000"><b>0x18 CTRL</b></font></td></tr>
+      <tr><td align="left" balign="left"><font color="#7F6000"><b>0x04 PARAM</b></font></td><td align="left" balign="left"><font color="#7F6000"><b>0x1C STATUS</b></font></td></tr>
+      <tr><td align="left" balign="left"><font color="#7F6000"><b>0x08 ADDR1</b></font></td><td align="left" balign="left"><font color="#7F6000"><b>0x24 RDATA</b></font></td></tr>
+      <tr><td align="left" balign="left"><font color="#7F6000"><b>0x10 ADDR2</b></font></td><td align="left" balign="left"><font color="#7F6000"><b>MMIO 32-bit</b></font></td></tr>
+    </table>>];
+
+  subgraph cluster_rot {
+    label="RoT-FW"; labeljust=r; style="rounded,filled"; color="#000000"; fillcolor="#FFFFFF"; fontcolor="#000000"; margin=10; fontname="Arial Bold";
+    node [fillcolor="#FFF2CC", color="#000000", fontcolor="#7F6000"];
+    sec  [label="sec_image, sec_profile\nsec_range, sec_wlock", fontname="Arial Bold"];
+    svc  [label="svc_boot\nverify, report, state", fontname="Arial Bold"];
+    disp [label="mbx_dispatch\nkiểm CMD, PARAM", fontname="Arial Bold"];
+    tr   [label="mbx_transport\nnhận request\nghi response", fontname="Arial Bold"];
+    sec -> svc -> disp -> tr [dir=back];
+  }
+
+  loader -> ddr [label="ghi\nclean cache"];
+  sec -> ddr [label="DMA\nđọc", color="#000000", fontcolor="#000000", dir=back];
+  mc -> mbx [label="MMIO\nqua PMP"];
+  mbx -> tr [dir=both, arrowtail=normal, label=""];
+
+  { rank=same; loader; ddr; sec; }
+  { rank=same; mc; mbx; tr; }
+}

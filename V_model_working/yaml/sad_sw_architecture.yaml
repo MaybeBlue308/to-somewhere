@@ -1,0 +1,892 @@
+doc_type: SAD
+doc_name: SW-Software-Spec
+title: ĐẶC TẢ PHẦN MỀM U-BOOT
+version: V0.1
+status: Draft
+date: '2026-11-26'
+item_fields:
+- - sd_type
+  - Loại thiết kế
+- - provided_interface
+  - Giao diện cung cấp
+- - satisfies
+  - Đáp ứng
+approvals:
+  prepared:
+    name: Nguyễn Đăng Khoa
+    date: '2026-11-26'
+  reviewed:
+    name: ''
+    date: ''
+  approved:
+    name: ''
+    date: ''
+history:
+- version: V0.1
+  date: '2026-11-26'
+  author: Nguyễn Đăng Khoa
+  change: Tạo mới tài liệu thiết kế U-boot theo chuẩn V-model
+sections:
+- heading: Tóm tắt điều hành
+  role: introduction
+  body:
+  - p: Tài liệu này mô tả U-Boot của SOVRA từ khi nhận quyền điều khiển từ OpenSBI đến khi bàn giao cho Linux. Mục
+      tiêu của bản Draft V0.1 là thống nhất ranh giới khối, đường dữ liệu, trạng thái triển khai và các quyết định
+      còn mở; tài liệu chưa phải bằng chứng Linux đã boot trên board.
+  - table:
+      id: ad_id_catalog
+      caption: Quyết định thiết kế phần mềm chính
+      cols:
+      - Quyết định
+      - Nội dung
+      - Lý do
+      widths:
+      - 2.7
+      - 8.4
+      - 5.4
+      rows:
+      - - UBOOT-SWS-001
+        - Chuỗi boot được phân tầng từ Reset đến BootROM và FSBL ở M-mode, OpenSBI ở M-mode, U-Boot ở S-mode rồi
+          Linux ở S-mode; RoT là dịch vụ bảo mật bắt buộc của profile sản phẩm, xác thực từng stage theo boot profile,
+          nhưng không phải stage thực thi thay U-Boot.
+        - Tách firmware nền tảng khỏi trách nhiệm U-Boot để kiểm riêng a0/a1, privilege mode và điểm bàn giao Linux.
+      - - UBOOT-SWS-002
+        - Kiến trúc logic U-Boot được tách thành Boot Policy, Environment Manager, Driver Layer, Image Loader, Security
+          Gate, Error Handler và Linux Handoff với ranh giới trách nhiệm riêng.
+        - Phân quyền sở hữu policy, dữ liệu Environment, loader và lỗi để mỗi giao diện có đầu vào và verdict riêng.
+      - - UBOOT-SWS-003
+        - Boot Policy điều phối trình tự và chọn duy nhất các source/profile được policy cho phép; driver và loader
+          không được tự thay đổi thứ tự hoặc fallback policy. Baseline chỉ cấu hình QSPI mặc định; không có hàm
+          runtime từ chối bootcmd/boot_targets ngoài allowlist.
+        - Nguồn boot do policy chọn trước khi loader đọc artifact; không cho loader tự quyết định fallback.
+      - - UBOOT-SWS-004
+        - Environment Manager cung cấp cấu hình runtime cho Boot Policy, kiểm tra dữ liệu redundant và giới hạn
+          cập nhật; Environment không phải nguồn có quyền mở rộng security policy.
+        - Environment redundant là dữ liệu cấu hình có thể hỏng; Boot Policy chỉ được dùng bản được backend chấp
+          nhận.
+      - - UBOOT-SWS-005
+        - Driver Layer che giấu chi tiết controller và trả lỗi rõ ràng cho lớp gọi; UART, QSPI, eMMC và I2C/EEPROM
+          phục vụ các chức năng phần cứng tương ứng, còn Ethernet chỉ được dùng cho debug load firmware.
+        - Tách driver media/console khỏi loader để lỗi controller, bus và chip-select được trả về đúng lớp gọi.
+      - - UBOOT-SWS-006
+        - Image Loader đọc metadata, kiểm tra cấu trúc/range rồi chuẩn bị Kernel, DTB và initramfs; raw loader và
+          FIT loader là hai đường riêng, dùng chung kiểm tra an toàn bộ nhớ. Baseline raw QSPI mới kiểm FDT/Image
+          magic và initrd metadata; kiểm range/overlap trước copy còn TBD.
+        - Kiểm cấu trúc image và vùng nguồn/đích trước copy, tách đường raw booti khỏi FIT bootm.
+      - - UBOOT-SWS-007
+        - Security Gate chỉ phát hành quyền handoff khi các kiểm tra bắt buộc của profile trả verdict hợp lệ; lỗi,
+          timeout hoặc thiếu verdict đều là fail-closed. Security Gate phụ thuộc profile FIT/RoT và policy chưa
+          được tích hợp vào đường raw QSPI mặc định.
+        - Handoff cần một verdict bảo mật gắn với đúng image; thiếu verdict hoặc lỗi phải chặn thực thi.
+      - - UBOOT-SWS-008
+        - RoT Mailbox Client là adapter MMIO 32-bit, polling RSP_READY, acknowledgement và timeout/abort; mỗi response
+          thuộc duy nhất chu kỳ IDLE-BUSY-RSP_READY-ACK-IDLE. Không có request ID trong ABI và U-Boot không dùng
+          WFI/IRQ. Register map và opcode có trong hợp đồng RoT; base MMIO, quyền PMP, timeout và driver U-Boot
+          còn TBD; chưa có symbol trong baseline.
+        - Adapter mailbox giữ thứ tự MMIO và một giao dịch tại một thời điểm, polling RSP_READY, timeout/abort và
+          acknowledgement độc lập với Boot Policy; ABI không có request ID.
+      - - UBOOT-SWS-009
+        - Luồng điều khiển đi từ kiểm tra OpenSBI handoff, khởi tạo tối thiểu, chọn profile, tải và kiểm tra artifact,
+          qua Security Gate rồi mới đến Linux Handoff; mọi lỗi bắt buộc rẽ sang Error Handler.
+        - Trình tự init, chọn profile, đọc artifact và handoff tạo các điểm dừng kiểm được ở mỗi bước.
+      - - UBOOT-SWS-010
+        - DDR được chia thành các vùng không chồng lấn cho U-Boot, Kernel, DTB, initramfs và buffer; Image Loader
+          phải kiểm tra toàn bộ khoảng địa chỉ trước copy hoặc handoff. Ba địa chỉ đích được cấu hình, nhưng phép
+          kiểm kích thước, overflow và overlap lúc chạy chưa có trong boot_qspi.
+        - Vùng DDR của Kernel, FDT, initramfs và U-Boot phải được tính theo kích thước thực, không chỉ địa chỉ bắt
+          đầu.
+      - - UBOOT-SWS-011
+        - Boot artifact nằm trên PS QSPI theo layout sản phẩm, còn redundant Environment nằm trên SPI NOR; hai thiết
+          bị và hai layout không được đồng nhất. Baseline hiện hành phân biệt PS QSPI chứa boot artifact với external
+          SPI NOR bus 1/CS 0 chứa Environment tại 0x00700000 và 0x00780000. Cặp offset 0x03fc0000/0x03fe0000 thuộc
+          layout QSPI khác, không dùng cho backend Environment này.
+        - PS QSPI chứa artifact còn SPI NOR bus 1/CS 0 chứa Environment; tách layout để tránh đọc hoặc ghi sai chip.
+      - - UBOOT-SWS-012
+        - Error Handler chuẩn hóa lỗi source, format, range và security; retry/fallback chỉ được yêu cầu từ Boot
+          Policy, còn lỗi bảo mật bắt buộc chặn handoff. Baseline có token lỗi cho vài nhánh; chưa có error record
+          cấu trúc và nhánh lệnh trung gian có thể in token rỗng.
+        - Mỗi lỗi cần giữ nguyên nhân và giao cho policy quyết định stop/retry/fallback; baseline mới có token cho
+          một số nhánh.
+      - - UBOOT-SWS-013
+        - UART Console là kênh log và chẩn đoán; quyền nhận lệnh và thay đổi Environment phụ thuộc chế độ vận hành,
+          không mặc nhiên mở trong production.
+        - Console là kênh bằng chứng cho trình tự boot và lỗi; quyền lệnh tương tác thuộc debug policy riêng.
+      - - UBOOT-SWS-014
+        - Linux Handoff sở hữu bước chuẩn bị FDT/bootargs/initramfs và thanh ghi RISC-V cuối cùng; nó chỉ được gọi
+          sau khi loader và security policy cùng cho phép.
+        - FDT cuối và thông tin initramfs là hợp đồng đầu vào của Linux; địa chỉ có thể đổi sau relocation.
+      - - UBOOT-SWS-015
+        - Boot mode, thứ tự source, số lần retry và fallback là dữ liệu policy được duyệt; Ethernet debug load không
+          được đưa vào thứ tự boot sản phẩm và image secure boot lỗi không được fallback sang image chưa xác thực.
+        - Thứ tự source và fallback là dữ liệu policy có quyền sửa, phải tách khỏi khả năng probe của driver.
+      - - UBOOT-SWS-016
+        - Boot Service Client cung cấp REPORT_STAGE_COMPLETE và VERIFY_IMAGE trên Mailbox Client; step, image_type
+          và quyền báo cáo lấy từ profile RoT-FW đã duyệt. FIT của U-Boot và FIT_META của RoT là hai định dạng/hợp
+          đồng khác nhau. RoT-FW hiện từ chối FIT_META; profile SOVRA trong source có SPL step2, bundle step3, Kernel
+          step4. Quyền report stage và runtime evidence còn TBD.
+        - VERIFY_IMAGE và REPORT_STAGE_COMPLETE có thời điểm và kết quả khác nhau, cần hợp đồng RoT riêng cho từng
+          dịch vụ.
+  - table:
+      id: ad_executive_status
+      caption: Trạng thái thiết kế tại thời điểm rà soát
+      cols:
+      - Phạm vi
+      - Kết luận ngắn
+      - Trạng thái
+      widths:
+      - 4.2
+      - 8.3
+      - 4.0
+      rows:
+      - - Đường boot hiện hành
+        - OpenSBI bàn giao cho U-Boot; U-Boot đọc DTB, Linux Image và initramfs từ PS QSPI, copy vào DDR rồi gọi
+          `booti`
+        - Có trong mã baseline
+      - - Quan sát và cấu hình
+        - UART console và Environment phục vụ lựa chọn, địa chỉ runtime và thông báo lỗi
+        - Baseline external SPI NOR đã xác định; chờ bằng chứng persistence trên board
+      - - Khởi động an toàn
+        - FIT, chữ ký và kết quả CSU phải nằm trước Linux handoff
+        - Thiết kế theo secure boot policy
+      - - Giao tiếp bổ sung
+        - eMMC và I2C phục vụ profile phần cứng; network chỉ dành cho debug load firmware
+        - Cần xác nhận cấu hình và phần cứng
+  - warning: 'Chưa đủ điều kiện phê duyệt cho sản phẩm: cần bằng chứng persistence Environment trên đúng board,
+      chốt địa chỉ FDT runtime, profile raw/FIT, tích hợp RoT client, quyền PMP, cache/DMA và key policy.'
+  - note: 'Quy ước hình theo STD-FLOWCHART-01 v1.2: nền xanh dương nét liền là thành phần hoặc bước có căn cứ trong
+      baseline; nền vàng nét đứt là mục tiêu, giao tiếp chưa tích hợp hoặc TBD; nền xanh lá là kết quả thành công;
+      nền cam là nhánh dừng lỗi. Viền và mũi tên màu đen; nhãn trên mũi tên ghi điều kiện hoặc dữ liệu.'
+- heading: Quyết định cần phê duyệt
+  role: context
+  body:
+  - p: Các quyết định dưới đây ảnh hưởng trực tiếp tới source, test plan và tiêu chí nghiệm thu. Chúng cần một giá
+      trị duy nhất từ chủ thiết kế; tool sinh tài liệu không tự chọn thay.
+  - table:
+      id: ad_open_decisions
+      caption: Các quyết định còn mở
+      cols:
+      - Quyết định
+      - Thông tin hiện có
+      - Cần chốt
+      widths:
+      - 4.3
+      - 6.4
+      - 5.8
+      rows:
+      - - Profile sản phẩm
+        - 'Đã chốt 2026-11-23: secure boot với FIT và `bootm`; RoT xác thực toàn bộ file FIT. Raw QSPI bằng `cp.b`
+          và `booti` chỉ là baseline phát triển'
+        - Nhóm RoT chấp nhận payload KERNEL là FIT, nâng giới hạn image và window DDR; vị trí file FIT trên QSPI;
+          SOVRA có SPL hay không
+      - - Boot profile SOVRA
+        - '`configs/sovra/sovra.dts` của RoT là profile 3: FSBL, SPL, bundle {OpenSBI, U-Boot, DTB}, KERNEL. Tài
+          liệu giải thích VERIFY_IMAGE của RoT lấy ví dụ FSBL, U-Boot, OpenSBI, kernel'
+        - 'Profile thật của SOVRA: có SPL không, OpenSBI đứng trước hay sau U-Boot, step của U-Boot'
+      - - Thử lại sau VERIFY_IMAGE FAIL
+        - 'RoT cho phép: boot state không đổi, vùng nhớ đã mở khóa; mọi lần thử phải nạp lại image và đi qua RoT,
+          không chuyển sang image dự phòng'
+        - Có thử lại không và bao nhiêu lần (TBD_PRODUCT); đề xuất mặc định không thử lại
+      - - Quyền báo step 3
+        - 'Đã chốt 2026-11-23: U-Boot báo step 3 qua driver mailbox của mình; REPORT là giao dịch đầu tiên theo
+          bản release RoT'
+        - Không còn mở
+      - - Environment evidence
+        - Baseline dùng external SPI NOR bus 1/CS 0 tại `0x00700000/0x00780000`; cặp `0x03fc0000/0x03fe0000` thuộc
+          layout QSPI khác
+        - Xác nhận chip/board, vùng bảo vệ và persistence bằng reset/readback
+      - - FDT runtime
+        - Baseline dùng `0x82000000`; giá trị `0x83000000` còn cần xác minh
+        - Một địa chỉ cùng giới hạn expand/relocate
+      - - RoT/CSU
+        - Boot Service dùng MMIO 32-bit và polling RSP_READY; U-Boot client chưa có
+        - Base/PMP, timeout, cache, key policy, profile và quyền report step
+      - - Dung lượng DDR
+        - Device Tree khai báo 2 GiB tại `memory@80000000`; dung lượng khả dụng thực tế còn cần xác minh
+        - Một giá trị dung lượng để tính giới hạn trên của Kernel, DTB, initramfs và vùng relocate
+- heading: Nguyên lý và phạm vi
+  role: context
+  body:
+  - p: Bootflow sản phẩm của SOVRA phục vụ secure boot. RoT giữ boot state và xác thực từng stage theo boot profile
+      build sẵn trong RoT-FW, trước khi stage đó được chạy. Theo `configs/sovra/sovra.dts` của repo RoT (profile_id
+      3), FSBL là step 1 do RoT tự xác thực, SPL là step 2, bundle OpenSBI, U-Boot và DTB là step 3, Kernel là step
+      4. U-Boot chạy ở S-mode, báo hoàn tất step 3 và yêu cầu RoT xác thực Kernel trước khi chuyển quyền. Đường
+      raw QSPI dùng `cp.b` rồi `booti` trong baseline chỉ phục vụ phát triển, không phải bootflow sản phẩm.
+  - p: OpenSBI bàn giao cho U-Boot ở S-mode và tiếp tục cung cấp SBI service ở M-mode. U-Boot chọn nguồn, chuẩn
+      bị image và chuyển quyền sang Linux. Việc U-Boot gọi lệnh handoff chỉ chứng minh bước chuyển điều khiển được
+      yêu cầu, không tự chứng minh Linux đã chạy ổn định.
+  - figure:
+      id: architecture_boot_chain
+      src: s3_1.png
+      caption: 'Chuỗi secure boot không SPL: stage, privilege mode và boot state RoT'
+      width: 13.5
+  - note: Thiết kế SOVRA không dùng SPL (chốt 2026-11-25). Các hình chuỗi boot vẽ FSBL, OpenSBI, U-Boot và Linux;
+      FSBL yêu cầu RoT xác thực bundle OpenSBI, U-Boot, DTB. Số step của U-Boot trong boot profile RoT là TBD cho
+      tới khi nhóm RoT chốt profile; các mục khác của tài liệu vẫn ghi step 3 theo profile_id 3 trong repo RoT.
+  - p: Mũi tên đứt biểu diễn request Boot Service và trỏ tới boot state mà request làm chuyển. Boot state chỉ đi
+      một chiều trong một chu kỳ boot; verify thất bại không đổi state. SPL ở step 2 lấy theo DTS tham chiếu của
+      RoT và cần xác nhận với chuỗi boot thực tế của SOVRA.
+  - table:
+      id: ad_platform
+      caption: Nền tảng mục tiêu và miền sử dụng
+      cols:
+      - Thông số
+      - Giá trị từ source baseline
+      - Bên dùng
+      widths:
+      - 3.8
+      - 8.0
+      - 4.5
+      rows:
+      - - CPU
+        - Hai Rocket hart, RV64, S-mode cho U-Boot; MMU SV39
+        - Startup, boot policy, Linux handoff
+      - - DDR
+        - memory@80000000; Device Tree khai báo 0x80000000 byte (2 GiB), dung lượng khả dụng còn cần xác minh
+        - Kernel, FDT, initramfs và U-Boot runtime
+      - - Timebase
+        - '`timebase-frequency = 500000`'
+        - Countdown, timeout và log thời gian
+      - - UART
+        - '`chosen/stdout-path = &uart0`'
+        - Console, boot log và chẩn đoán
+      - - Storage
+        - PS QSPI aperture cho artifact; external SPI NOR bus 1/CS 0 cho Environment
+        - QSPI loader và Environment backend
+  - p: 'Kiến trúc tách ba câu hỏi: khởi động từ đâu (boot policy), dữ liệu được đặt ở đâu và có hợp lệ về cấu trúc
+      không (loader), và image có được phép thực thi không (security policy). Tách trách nhiệm này giúp xác định
+      ranh giới lỗi và test đúng tầng. Raw QSPI, FIT, eMMC và CSU được biểu diễn thành các profile; network chỉ
+      là kênh debug load firmware, không phải boot source sản phẩm.'
+- heading: Sơ đồ khối đường boot hiện hành
+  role: overview
+  body:
+  - p: Các khối dưới đây là trách nhiệm logic của U-Boot, không khẳng định mỗi khối là một module C riêng. Boot
+      flow nhận handoff từ OpenSBI, chọn profile được policy cho phép, đọc artifact từ media tương ứng rồi chuẩn
+      bị Linux handoff. Environment lưu trên SPI NOR; boot artifact nằm ở vùng PS QSPI hoặc eMMC theo profile. Hai
+      miền dữ liệu không được gộp làm một.
+  - figure:
+      id: architecture_overview
+      src: s3_2.png
+      caption: Sơ đồ khối đường khởi động đang có trong baseline
+      width: 16.0
+  - p: Mũi tên chính biểu diễn điều khiển khởi động. Mũi tên từ flash biểu diễn dữ liệu, còn UART mang trạng thái
+      và lỗi. eMMC, I2C/EEPROM, CSU và network debug là các giao tiếp bổ sung; network không phải boot source của
+      sản phẩm.
+- heading: Trách nhiệm các khối
+  role: components
+  body:
+  - p: Entry chuẩn bị U-Boot sau handoff; boot policy quyết định hành động; Environment cung cấp cấu hình runtime;
+      loader chịu trách nhiệm lấy artifact; Linux handoff thực hiện chuyển quyền. Console là đường quan sát và điều
+      khiển khi boot bị giữ lại. Những tên này là ranh giới trách nhiệm logic; code U-Boot có thể đặt chúng trong
+      command, driver và board script khác nhau.
+  - table:
+      id: ad_layers
+      caption: Phân lớp phần mềm và quan hệ gọi
+      cols:
+      - Lớp
+      - Module / ID
+      - Được gọi bởi
+      widths:
+      - 3.4
+      - 8.0
+      - 4.9
+      rows:
+      - - 1. Startup và handoff
+        - Entry từ OpenSBI, UBOOT-SWS-001 / UBOOT-SWS-009
+        - Firmware nền tảng
+      - - 2. Điều phối
+        - Boot Policy, Environment Manager, UBOOT-SWS-003 / UBOOT-SWS-004 / UBOOT-SWS-015
+        - Startup và autoboot
+      - - 3. Loader và driver
+        - Image Loader, UART/QSPI/eMMC/I2C driver, UBOOT-SWS-005 / UBOOT-SWS-006 / UBOOT-SWS-011
+        - Boot Policy
+      - - 4. Security và lỗi
+        - Security Gate, Error Handler, UBOOT-SWS-007 / UBOOT-SWS-008 / UBOOT-SWS-012
+        - Loader và policy
+      - - 5. Linux handoff
+        - FDT/bootargs/initramfs, UBOOT-SWS-014
+        - Sau khi tiền điều kiện đạt
+  - table:
+      id: ad_blocks
+      caption: Trách nhiệm và đầu ra của từng khối logic
+      cols:
+      - Khối
+      - Đầu vào
+      - Xử lý
+      - Đầu ra
+      widths:
+      - 3.1
+      - 3.7
+      - 5.2
+      - 4.5
+      rows:
+      - - Entry / board init
+        - 'OpenSBI: hart ID, FDT'
+        - Khởi tạo trạng thái U-Boot và console theo cấu hình board
+        - Điều khiển sang boot policy
+      - - Boot policy
+        - Environment runtime, menu hoặc countdown
+        - Chọn lệnh boot được cấu hình; profile hiện hành chỉ có QSPI khả dụng
+        - '`run boot_qspi` hoặc console'
+      - - Environment
+        - Mặc định và bản lưu SPI NOR
+        - Nạp biến, kiểm tra CRC và cung cấp cấu hình runtime
+        - '`bootcmd`, địa chỉ và tham số'
+      - - QSPI loader
+        - DTB, Image, initramfs tại PS QSPI
+        - Kiểm tra header tối thiểu và copy sang DDR
+        - Địa chỉ, kích thước và trạng thái lỗi
+      - - Linux handoff
+        - Kernel, FDT, initramfs trong DDR
+        - Gọi `booti` theo profile raw Image
+        - Quyền điều khiển sang Linux hoặc lỗi
+      - - UART console
+        - Lệnh người dùng, `boot_errmsg`
+        - Hiển thị trạng thái và nhận lệnh trong profile phát triển
+        - Log và lựa chọn khởi động
+  - p: Environment chỉ chứa các biến và lệnh được chọn cho phiên boot. Bản lưu ở SPI NOR và các artifact ở PS QSPI
+      là hai miền dữ liệu khác nhau; loader không được suy địa chỉ artifact từ offset Environment. Ranh giới giữa
+      các khối được mô tả tiếp theo bằng dữ liệu vào, quyền sở hữu và phản hồi lỗi.
+- heading: Chi tiết quyết định thiết kế
+  role: components
+  items:
+  - id: UBOOT-SWS-001
+    title: Chuỗi boot được phân tầng từ Reset đến BootROM và FSBL ở M-mode, OpenSBI ở M-mode, U-Boot ở S-mode rồi
+      Linux ở S-mode
+    description: Chuỗi boot được phân tầng từ Reset đến BootROM và FSBL ở M-mode, OpenSBI ở M-mode, U-Boot ở S-mode
+      rồi Linux ở S-mode; RoT là dịch vụ bảo mật bắt buộc của profile sản phẩm, xác thực từng stage theo boot profile,
+      nhưng không phải stage thực thi thay U-Boot.
+    sd_type: architecture decision
+    rationale: Tách firmware nền tảng khỏi trách nhiệm U-Boot để kiểm riêng a0/a1, privilege mode và điểm bàn giao
+      Linux.
+    provided_interface: OpenSBI handoff với a0/a1/FDT và ranh giới U-Boot/Linux.
+    satisfies:
+    - UBOOT-SR-BOOT-001
+    - UBOOT-SR-HW-005
+  - id: UBOOT-SWS-002
+    title: Kiến trúc logic U-Boot được tách thành Boot Policy, Environment Manager, Driver Layer, Image Loader,
+      Security Gate, Error Handler và Linux Handoff với ranh giới trách nhiệm riêng
+    description: Kiến trúc logic U-Boot được tách thành Boot Policy, Environment Manager, Driver Layer, Image Loader,
+      Security Gate, Error Handler và Linux Handoff với ranh giới trách nhiệm riêng.
+    sd_type: architecture decision
+    rationale: Phân quyền sở hữu policy, dữ liệu Environment, loader và lỗi để mỗi giao diện có đầu vào và verdict
+      riêng.
+    provided_interface: Ranh giới giữa Boot Policy, Environment, Driver, Loader, Security Gate, Error Handler và
+      Linux Handoff.
+    satisfies:
+    - UBOOT-SR-BOOT-002
+  - id: UBOOT-SWS-003
+    title: Boot Policy điều phối trình tự và chọn duy nhất các source và profile được policy cho phép
+    description: Boot Policy điều phối trình tự và chọn duy nhất các source/profile được policy cho phép; driver
+      và loader không được tự thay đổi thứ tự hoặc fallback policy. Baseline chỉ cấu hình QSPI mặc định; không có
+      hàm runtime từ chối bootcmd/boot_targets ngoài allowlist.
+    sd_type: architecture decision
+    rationale: Nguồn boot do policy chọn trước khi loader đọc artifact; không cho loader tự quyết định fallback.
+    provided_interface: Environment/boot menu sang Boot Policy rồi đến loader được policy cho phép.
+    satisfies:
+    - UBOOT-SR-BOOT-003
+    - UBOOT-SR-BOOT-004
+    - UBOOT-SR-BOOT-005
+    - UBOOT-SR-ENV-001
+    - UBOOT-SR-ENV-005
+  - id: UBOOT-SWS-004
+    title: Environment Manager cung cấp cấu hình runtime cho Boot Policy, kiểm tra dữ liệu redundant và giới hạn
+      cập nhật
+    description: Environment Manager cung cấp cấu hình runtime cho Boot Policy, kiểm tra dữ liệu redundant và giới
+      hạn cập nhật; Environment không phải nguồn có quyền mở rộng security policy.
+    sd_type: architecture decision
+    rationale: Environment redundant là dữ liệu cấu hình có thể hỏng; Boot Policy chỉ được dùng bản được backend
+      chấp nhận.
+    provided_interface: Boot Policy đọc biến runtime và bản Environment redundant đã kiểm tra.
+    satisfies:
+    - UBOOT-SR-ENV-001
+    - UBOOT-SR-ENV-002
+    - UBOOT-SR-ENV-003
+    - UBOOT-SR-ENV-004
+    - UBOOT-SR-ENV-006
+  - id: UBOOT-SWS-005
+    title: Driver Layer che giấu chi tiết controller và trả lỗi rõ ràng cho lớp gọi
+    description: Driver Layer che giấu chi tiết controller và trả lỗi rõ ràng cho lớp gọi; UART, QSPI, eMMC và I2C/EEPROM
+      phục vụ các chức năng phần cứng tương ứng, còn Ethernet chỉ được dùng cho debug load firmware.
+    sd_type: architecture decision
+    rationale: Tách driver media/console khỏi loader để lỗi controller, bus và chip-select được trả về đúng lớp
+      gọi.
+    provided_interface: UART, QSPI, eMMC, I2C/EEPROM và Ethernet debug theo từng profile.
+    satisfies:
+    - UBOOT-SR-HW-001
+    - UBOOT-SR-HW-002
+    - UBOOT-SR-HW-003
+    - UBOOT-SR-HW-004
+    - UBOOT-SR-BOOT-003
+    - UBOOT-SR-BOOT-004
+    - UBOOT-SR-BOOT-005
+  - id: UBOOT-SWS-006
+    title: Image Loader đọc metadata, kiểm tra cấu trúc và range rồi chuẩn bị Kernel, DTB và initramfs
+    description: Image Loader đọc metadata, kiểm tra cấu trúc/range rồi chuẩn bị Kernel, DTB và initramfs; raw loader
+      và FIT loader là hai đường riêng, dùng chung kiểm tra an toàn bộ nhớ. Baseline raw QSPI mới kiểm FDT/Image
+      magic và initrd metadata; kiểm range/overlap trước copy còn TBD.
+    sd_type: architecture decision
+    rationale: Kiểm cấu trúc image và vùng nguồn/đích trước copy, tách đường raw booti khỏi FIT bootm.
+    provided_interface: Raw Image/FIT metadata sang Image Loader rồi đến Kernel, DTB và initramfs.
+    satisfies:
+    - UBOOT-SR-BOOT-003
+    - UBOOT-SR-BOOT-004
+    - UBOOT-SR-BOOT-005
+    - UBOOT-SR-BOOT-006
+    - UBOOT-SR-BOOT-007
+    - UBOOT-SR-BOOT-008
+    - UBOOT-SR-ERR-002
+  - id: UBOOT-SWS-007
+    title: Security Gate chỉ phát hành quyền handoff khi các kiểm tra bắt buộc của profile trả verdict hợp lệ
+    description: Security Gate chỉ phát hành quyền handoff khi các kiểm tra bắt buộc của profile trả verdict hợp
+      lệ; lỗi, timeout hoặc thiếu verdict đều là fail-closed. Security Gate phụ thuộc profile FIT/RoT và policy
+      chưa được tích hợp vào đường raw QSPI mặc định.
+    sd_type: architecture decision
+    rationale: Handoff cần một verdict bảo mật gắn với đúng image; thiếu verdict hoặc lỗi phải chặn thực thi.
+    provided_interface: Security verdict quyết định quyền Linux handoff; lỗi và timeout fail-closed.
+    satisfies:
+    - UBOOT-SR-SEC-001
+    - UBOOT-SR-SEC-002
+    - UBOOT-SR-SEC-003
+    - UBOOT-SR-SEC-004
+    - UBOOT-SR-SEC-005
+    - UBOOT-SR-SEC-006
+    - UBOOT-SR-SEC-007
+    - UBOOT-SR-ERR-004
+  - id: UBOOT-SWS-008
+    title: RoT Mailbox Client là adapter MMIO 32-bit, polling RSP_READY, acknowledgement và timeout và abort
+    description: RoT Mailbox Client là adapter MMIO 32-bit, polling RSP_READY, acknowledgement và timeout/abort;
+      mỗi response thuộc duy nhất chu kỳ IDLE-BUSY-RSP_READY-ACK-IDLE. Không có request ID trong ABI và U-Boot không
+      dùng WFI/IRQ. Register map và opcode có trong hợp đồng RoT; base MMIO, quyền PMP, timeout và driver U-Boot
+      còn TBD; chưa có symbol trong baseline.
+    sd_type: architecture decision
+    rationale: Adapter mailbox giữ thứ tự MMIO và một giao dịch tại một thời điểm, polling RSP_READY, timeout/abort
+      và acknowledgement độc lập với Boot Policy; ABI không có request ID.
+    provided_interface: CSU mailbox request/response, acknowledgement, ordering và timeout.
+    satisfies:
+    - UBOOT-SR-HW-005
+    - UBOOT-SR-SEC-001
+    - UBOOT-SR-SEC-002
+    - UBOOT-SR-SEC-003
+    - UBOOT-SR-SEC-004
+    - UBOOT-SR-SEC-005
+    - UBOOT-SR-SEC-006
+    - UBOOT-SR-SEC-008
+    - UBOOT-SR-ERR-005
+  - id: UBOOT-SWS-009
+    title: Luồng điều khiển đi từ kiểm tra OpenSBI handoff, khởi tạo tối thiểu, chọn profile, tải và kiểm tra artifact,
+      qua Security Gate rồi mới đến Linux Handoff
+    description: Luồng điều khiển đi từ kiểm tra OpenSBI handoff, khởi tạo tối thiểu, chọn profile, tải và kiểm
+      tra artifact, qua Security Gate rồi mới đến Linux Handoff; mọi lỗi bắt buộc rẽ sang Error Handler.
+    sd_type: architecture decision
+    rationale: Trình tự init, chọn profile, đọc artifact và handoff tạo các điểm dừng kiểm được ở mỗi bước.
+    provided_interface: OpenSBI handoff đến init, profile, loader, Security Gate rồi Linux handoff.
+    satisfies:
+    - UBOOT-SR-BOOT-001
+    - UBOOT-SR-BOOT-002
+    - UBOOT-SR-BOOT-003
+    - UBOOT-SR-BOOT-004
+    - UBOOT-SR-BOOT-005
+    - UBOOT-SR-BOOT-006
+    - UBOOT-SR-BOOT-007
+    - UBOOT-SR-BOOT-008
+  - id: UBOOT-SWS-010
+    title: DDR được chia thành các vùng không chồng lấn cho U-Boot, Kernel, DTB, initramfs và buffer
+    description: DDR được chia thành các vùng không chồng lấn cho U-Boot, Kernel, DTB, initramfs và buffer; Image
+      Loader phải kiểm tra toàn bộ khoảng địa chỉ trước copy hoặc handoff. Ba địa chỉ đích được cấu hình, nhưng
+      phép kiểm kích thước, overflow và overlap lúc chạy chưa có trong boot_qspi.
+    sd_type: architecture decision
+    rationale: Vùng DDR của Kernel, FDT, initramfs và U-Boot phải được tính theo kích thước thực, không chỉ địa
+      chỉ bắt đầu.
+    provided_interface: Nguồn/đích artifact và vùng DDR không overflow hoặc overlap.
+    satisfies:
+    - UBOOT-SR-BOOT-006
+    - UBOOT-SR-SEC-006
+  - id: UBOOT-SWS-011
+    title: Boot artifact nằm trên PS QSPI theo layout sản phẩm, còn redundant Environment nằm trên SPI NOR
+    description: Boot artifact nằm trên PS QSPI theo layout sản phẩm, còn redundant Environment nằm trên SPI NOR;
+      hai thiết bị và hai layout không được đồng nhất. Baseline hiện hành phân biệt PS QSPI chứa boot artifact với
+      external SPI NOR bus 1/CS 0 chứa Environment tại 0x00700000 và 0x00780000. Cặp offset 0x03fc0000/0x03fe0000
+      thuộc layout QSPI khác, không dùng cho backend Environment này.
+    sd_type: architecture decision
+    rationale: PS QSPI chứa artifact còn SPI NOR bus 1/CS 0 chứa Environment; tách layout để tránh đọc hoặc ghi
+      sai chip.
+    provided_interface: PS QSPI cho artifact và external SPI NOR cho Environment redundant.
+    satisfies:
+    - UBOOT-SR-BOOT-003
+    - UBOOT-SR-HW-002
+  - id: UBOOT-SWS-012
+    title: Error Handler chuẩn hóa lỗi source, format, range và security
+    description: Error Handler chuẩn hóa lỗi source, format, range và security; retry/fallback chỉ được yêu cầu
+      từ Boot Policy, còn lỗi bảo mật bắt buộc chặn handoff. Baseline có token lỗi cho vài nhánh; chưa có error
+      record cấu trúc và nhánh lệnh trung gian có thể in token rỗng.
+    sd_type: architecture decision
+    rationale: Mỗi lỗi cần giữ nguyên nhân và giao cho policy quyết định stop/retry/fallback; baseline mới có token
+      cho một số nhánh.
+    provided_interface: Source/format/range/security error đến Error Handler rồi policy stop/retry/fallback.
+    satisfies:
+    - UBOOT-SR-ERR-001
+    - UBOOT-SR-ERR-002
+    - UBOOT-SR-ERR-003
+    - UBOOT-SR-ERR-004
+    - UBOOT-SR-ERR-005
+    - UBOOT-SR-ERR-006
+    - UBOOT-SR-ENV-005
+    - UBOOT-SR-SEC-003
+    - UBOOT-SR-SEC-004
+    - UBOOT-SR-SEC-007
+  - id: UBOOT-SWS-013
+    title: UART Console là kênh log và chẩn đoán
+    description: UART Console là kênh log và chẩn đoán; quyền nhận lệnh và thay đổi Environment phụ thuộc chế độ
+      vận hành, không mặc nhiên mở trong production.
+    sd_type: architecture decision
+    rationale: Console là kênh bằng chứng cho trình tự boot và lỗi; quyền lệnh tương tác thuộc debug policy riêng.
+    provided_interface: UART log, trạng thái lỗi và quyền nhận lệnh debug.
+    satisfies:
+    - UBOOT-SR-HW-001
+    - UBOOT-SR-ERR-003
+  - id: UBOOT-SWS-014
+    title: Linux Handoff sở hữu bước chuẩn bị FDT và bootargs và initramfs và thanh ghi RISC-V cuối cùng
+    description: Linux Handoff sở hữu bước chuẩn bị FDT/bootargs/initramfs và thanh ghi RISC-V cuối cùng; nó chỉ
+      được gọi sau khi loader và security policy cùng cho phép.
+    sd_type: architecture decision
+    rationale: FDT cuối và thông tin initramfs là hợp đồng đầu vào của Linux; địa chỉ có thể đổi sau relocation.
+    provided_interface: FDT/bootargs/initramfs và quy ước thanh ghi cuối trước Linux handoff.
+    satisfies:
+    - UBOOT-SR-BOOT-007
+    - UBOOT-SR-ERR-004
+  - id: UBOOT-SWS-015
+    title: Boot mode, thứ tự source, số lần retry và fallback là dữ liệu policy được duyệt
+    description: Boot mode, thứ tự source, số lần retry và fallback là dữ liệu policy được duyệt; Ethernet debug
+      load không được đưa vào thứ tự boot sản phẩm và image secure boot lỗi không được fallback sang image chưa
+      xác thực.
+    sd_type: architecture decision
+    rationale: Thứ tự source và fallback là dữ liệu policy có quyền sửa, phải tách khỏi khả năng probe của driver.
+    provided_interface: Boot profile, thứ tự source, retry/fallback và debug network policy.
+    satisfies:
+    - UBOOT-SR-ENV-001
+    - UBOOT-SR-ENV-005
+    - UBOOT-SR-BOOT-003
+    - UBOOT-SR-BOOT-004
+    - UBOOT-SR-BOOT-005
+  - id: UBOOT-SWS-016
+    title: Boot Service Client cung cấp REPORT_STAGE_COMPLETE và VERIFY_IMAGE trên Mailbox Client
+    description: Boot Service Client cung cấp REPORT_STAGE_COMPLETE và VERIFY_IMAGE trên Mailbox Client; step, image_type
+      và quyền báo cáo lấy từ profile RoT-FW đã duyệt. FIT của U-Boot và FIT_META của RoT là hai định dạng/hợp đồng
+      khác nhau. RoT-FW hiện từ chối FIT_META; profile SOVRA trong source có SPL step2, bundle step3, Kernel step4.
+      Quyền report stage và runtime evidence còn TBD.
+    sd_type: architecture decision
+    rationale: VERIFY_IMAGE và REPORT_STAGE_COMPLETE có thời điểm và kết quả khác nhau, cần hợp đồng RoT riêng cho
+      từng dịch vụ.
+    provided_interface: VERIFY_IMAGE và REPORT_STAGE_COMPLETE qua adapter RoT/CSU mailbox.
+    satisfies:
+    - UBOOT-SR-HW-005
+    - UBOOT-SR-SEC-001
+    - UBOOT-SR-SEC-002
+    - UBOOT-SR-SEC-003
+    - UBOOT-SR-SEC-004
+    - UBOOT-SR-SEC-005
+    - UBOOT-SR-SEC-006
+    - UBOOT-SR-SEC-007
+    - UBOOT-SR-SEC-008
+- heading: Giao tiếp giữa các khối
+  role: interfaces
+  body:
+  - p: Giao tiếp firmware là handoff qua thanh ghi và FDT; giao tiếp giữa policy và loader là lệnh U-Boot cùng biến
+      Environment; giao tiếp loader với boot media là đọc địa chỉ nguồn; giao tiếp với Linux là các vùng DDR và
+      quy ước `booti`. Mỗi bên nhận phải kiểm tra tiền điều kiện trước khi dùng dữ liệu do bên gửi tạo ra.
+  - table:
+      id: ad_interfaces
+      caption: Dữ liệu và điều kiện tại ranh giới các khối
+      cols:
+      - Nguồn và đích
+      - Dữ liệu hoặc lệnh
+      - Điều kiện và phản hồi
+      widths:
+      - 4.2
+      - 5.8
+      - 6.5
+      rows:
+      - - OpenSBI đến Entry
+        - hart ID trong `a0`, con trỏ FDT trong `a1`; S-mode
+        - Đường handoff theo đặc tả đầu vào; cần kiểm tra FDT hợp lệ trước khi dùng
+      - - Environment đến Boot policy
+        - '`bootcmd`, `distro_bootcmd`, tham số địa chỉ và menu'
+        - Chỉ dùng cấu hình hợp lệ; lỗi đọc dùng mặc định hoặc nhánh lỗi theo policy
+      - - Boot policy đến QSPI loader
+        - '`bootcmd_qspi` gọi `boot_qspi`'
+        - Đường QSPI hiện hành; menu eMMC trả lỗi unavailable
+      - - PS QSPI qua Loader đến DDR
+        - DTB, Linux Image, initramfs; `cp.b`
+        - Nguồn và vùng đích phải hợp lệ, không chồng lấn; các giá trị layout còn phải chốt
+      - - Loader qua Handoff đến Linux
+        - '`booti` với địa chỉ Kernel, initrd size và FDT'
+        - Nếu lệnh trả về hoặc tiền điều kiện sai, báo lỗi; không tuyên bố Linux đã chạy
+      - - Loader đến UART console
+        - '`boot_errmsg` qua `boot_fail`'
+        - Lưu nguyên nhân lỗi và giữ quyền điều khiển ở U-Boot
+      - - U-Boot và RoT/CSU
+        - Opcode và register map có hợp đồng; driver, base và profile runtime còn TBD
+        - Không là đường xác thực của baseline hiện hành
+  - p: Lỗi đọc, lỗi định dạng và lỗi handoff là các trạng thái khác nhau. `boot_errmsg` mang nguyên nhân về console;
+      `boot_fail` giữ U-Boot ở phía điều khiển. Boot Service RoT đã mô tả register map, opcode và response, nhưng
+      U-Boot chưa có client; base/PMP, timeout, profile, cache và bằng chứng board vẫn phải chốt trước khi dùng.
+- heading: Dữ liệu và trạng thái tích hợp
+  role: data
+  body:
+  - p: Loader đọc header và metadata ngay tại nguồn QSPI, sau đó copy DTB, Kernel và initramfs vào các vùng DDR
+      dùng cho handoff. Địa chỉ nguồn, kích thước lấy từ header/DTB và địa chỉ đích phải tạo thành các khoảng không
+      vượt quá dung lượng và không đè lên vùng U-Boot hoặc nhau. Script hiện hành chưa kiểm tra đầy đủ các khoảng
+      này; đây là ràng buộc thiết kế cần đóng bằng layout đã duyệt.
+  - table:
+      id: architecture_ddr_layout
+      caption: Layout DDR logic; vùng relocate phải kiểm tra ở runtime
+      cols:
+      - Địa chỉ
+      - Vùng
+      - Kích thước và ghi chú
+      widths:
+      - 3.0
+      - 5.5
+      - 8.0
+      rows:
+      - - Đỉnh DDR
+        - Giới hạn DDR, phải chốt
+        - 'Device Tree: 2 GiB, đỉnh 0x100000000; tài liệu đầu vào: 256 MB, đỉnh 0x90000000 (TBD_HW)'
+      - - Runtime
+        - U-Boot sau relocate, malloc, stack
+        - Cấp phát từ đỉnh DDR khi chạy; malloc 8 MiB; giá trị thật xem bằng `bdinfo`
+      - - '0x88000000'
+        - loadaddr mặc định
+        - CONFIG_SYS_LOAD_ADDR, dùng cho lệnh nạp thủ công
+      - - '0x84000000'
+        - initramfs, `ramdisk_addr_r`
+        - Mẫu 21,69 MiB, kết thúc 0x855AF6E2
+      - - '0x82000000'
+        - DTB, `fdt_addr_r`
+        - Mẫu 4,46 KiB; có thể expand khi chuẩn bị boot
+      - - '0x81000000'
+        - Linux Image, `kernel_addr_r`
+        - Mẫu 14,73 MiB, kết thúc 0x81EB9C00; còn 1,27 MiB tới DTB
+      - - '0x80200000'
+        - U-Boot, `u-boot.bin` và control DTB
+        - Entry từ OpenSBI; relocate lên đỉnh DDR sau init
+      - - '0x80100000'
+        - Pre-console buffer
+        - 4 KiB theo tài liệu đầu vào
+      - - '0x80000000'
+        - OpenSBI, `fw_jump.bin`
+        - Đáy DDR; firmware nền tảng ở M-mode
+  - table:
+      id: ad_storage
+      caption: Phân biệt miền lưu trữ và trạng thái nguồn boot
+      cols:
+      - Miền
+      - Vai trò
+      - Trạng thái
+      widths:
+      - 4.0
+      - 6.5
+      - 6.0
+      rows:
+      - - PS QSPI
+        - Nguồn DTB, Kernel, initramfs của đường raw
+        - Có trong script `boot_qspi`; layout cần xác nhận
+      - - External SPI NOR
+        - Environment dự phòng trên bus 1, CS 0
+        - 'Baseline: primary 0x00700000, redundant 0x00780000; cần evidence reset/readback'
+      - - DDR
+        - Vùng đích cho Kernel, FDT và initramfs
+        - Địa chỉ runtime cần đối chiếu `bdinfo` và kích thước thật
+      - - eMMC / I2C / network debug
+        - eMMC là media, I2C đọc MAC từ EEPROM, network chỉ nạp firmware khi debug
+        - Cần controller, bus và quyền debug tương ứng
+      - - FIT / RoT-CSU
+        - Định dạng và xác thực mục tiêu
+        - FIT option có trong cấu hình; `boot_qspi` hiện gọi `booti` raw, CSU chưa tích hợp
+  - table:
+      id: architecture_qspi_layout
+      caption: Layout PS QSPI 64 MiB chứa boot artifact, aperture 0xC0000000
+      cols:
+      - Offset
+      - Vùng
+      - Dự trữ
+      - Biến Environment
+      widths:
+      - 3.0
+      - 5.0
+      - 2.5
+      - 6.0
+      rows:
+      - - '0x03FE0000'
+        - ENVB theo tài liệu đầu vào
+        - 128 KiB
+        - Baseline không dùng
+      - - '0x03FC0000'
+        - ENVA theo tài liệu đầu vào
+        - 128 KiB
+        - Baseline không dùng
+      - - '0x01A00000'
+        - '`rootfs.bin`, initramfs'
+        - 37,75 MiB
+        - '`qspi_rootfs_addr` = 0xC1A00000'
+      - - '0x00600000'
+        - '`kernel.bin`, Linux Image'
+        - 20 MiB
+        - '`qspi_kernel_addr` = 0xC0600000'
+      - - '0x00500000'
+        - '`dtb.dtb`'
+        - 1 MiB
+        - '`qspi_dtb_addr` = 0xC0500000'
+      - - '0x00300000'
+        - '`u-boot.bin`'
+        - 2 MiB
+        - FSBL nạp
+      - - '0x00100000'
+        - '`fw_jump.bin`, OpenSBI'
+        - 2 MiB
+        - FSBL nạp
+      - - '0x00000000'
+        - '`riscv-fsbl.bin`'
+        - 1 MiB
+        - BootROM đọc
+  - table:
+      id: architecture_nor_env_layout
+      caption: Layout Environment của baseline trên external SPI NOR, bus 1 CS 0
+      cols:
+      - Offset
+      - Vùng
+      - Cấu hình defconfig
+      widths:
+      - 3.0
+      - 6.0
+      - 7.5
+      rows:
+      - - '0x00780000'
+        - Environment redundant
+        - CONFIG_ENV_OFFSET_REDUND
+      - - '0x00700000'
+        - Environment primary
+        - CONFIG_ENV_OFFSET
+  - p: Mỗi bản Environment 128 KiB (ENV_SIZE 0x20000), sector xoá 64 KiB; vùng còn lại của SPI NOR chưa có layout
+      được duyệt.
+  - p: Các địa chỉ DDR trong bảng layout là địa chỉ logic của boot flow; U-Boot có thể relocate và cấp phát runtime.
+      Vì vậy sơ đồ không thay thế kiểm tra địa chỉ thực tế. Trước khi phê duyệt, cần đối chiếu giá trị Environment,
+      `bdinfo`, kích thước artifact và layout flash của board.
+- heading: Kiến trúc driver và phần cứng
+  role: components
+  body:
+  - p: Command và boot policy không truy cập phần cứng bằng địa chỉ tùy ý; chúng đi qua subsystem U-Boot và driver
+      tương ứng. Driver chịu trách nhiệm probe controller, clock, pinmux, protocol và media. Vì vậy một lệnh đã
+      được bật trong cấu hình chỉ chứng minh command có mặt, chưa chứng minh controller và board wiring hoạt động.
+  - table:
+      id: architecture_driver_layers
+      caption: Các lớp từ boot policy tới controller và trạng thái tích hợp của baseline
+      cols:
+      - Lớp
+      - Có trong baseline
+      - Chưa tích hợp
+      widths:
+      - 3.5
+      - 8.0
+      - 5.0
+      rows:
+      - - Lệnh và boot policy
+        - '`bootmenu`, `run`; `fdt`, `cp.b`, `md`; `booti`, `bootm`; `sf`, `env`, `saveenv`'
+        - Không có
+      - - Subsystem
+        - Environment (`env/sf.c`); FDT, FIT (`image-fit.c`); SPI-mem, SPI-NOR
+        - Block, network
+      - - Driver
+        - UART (`sifive,uart0`); PS QSPI (`zynqmp-qspi`); external SPI (`sifive,spi0`)
+        - eMMC, Ethernet, I2C, CSU mailbox
+      - - Phần cứng
+        - UART 0x10020000; PS QSPI 0xFF0F0000; SPI 0x10030000
+        - 'Controller, clock, pinmux của phần chưa tích hợp: TBD_HW'
+  - p: UART và đường QSPI phục vụ boot; eMMC cung cấp media, I2C đọc MAC từ EEPROM, CSU phục vụ secure boot và network
+      chỉ phục vụ debug load firmware. Khi driver của profile đang chọn thất bại, boot policy phải kết thúc nhánh
+      đó và chỉ fallback nếu policy đã định nghĩa.
+- heading: Trình tự điều khiển
+  role: dynamic_behavior
+  body:
+  - figure:
+      id: architecture_sequence
+      src: s3_6.png
+      caption: Trình tự boot raw QSPI của baseline phát triển, chưa có bước xác thực
+      width: 16.0
+  - steps:
+    - OpenSBI bàn giao hart ID và FDT; U-Boot khởi tạo board, console và Environment.
+    - Boot policy chọn đường khả dụng. Với profile hiện hành, `distro_bootcmd` dẫn tới `bootcmd_qspi` rồi `boot_qspi`.
+    - Loader kiểm tra DTB, magic của RISC-V Image và kích thước initramfs trong DTB nguồn; sau đó copy ba artifact
+      sang DDR.
+    - U-Boot gọi `booti`. Mọi nhánh kiểm tra/copy lỗi hoặc `booti` trả về phải tới `boot_fail` và console.
+  - p: Các kiểm tra hiện tại là kiểm tra cấu trúc tối thiểu, chưa chứng minh hash/chữ ký. Việc thêm FIT và RoT/CSU
+      cần đường xác thực riêng cùng policy, ICD và test vector được duyệt.
+- heading: Kiến trúc secure boot với RoT
+  role: risks
+  body:
+  - p: Production dùng FIT image gồm Kernel, DTB và initramfs. Toàn bộ file FIT được ký thêm một RoT manifest bằng
+      công cụ release của RoT, với image_type KERNEL của step 4. U-Boot đưa FIT vào DDR, yêu cầu RoT xác thực rồi
+      mới chạy `bootm` trên chính vùng đã xác thực. RoT không phân tích FIT, chỉ hash mọi byte của payload, nên
+      mọi thứ nằm trong FIT đều được phủ. Cấu hình FIT trong defconfig không có nghĩa đường boot QSPI hiện tại đã
+      đi qua các bước này.
+  - figure:
+      id: architecture_secure_sequence
+      src: s3_8.png
+      caption: Trình tự secure boot toàn hệ thống không SPL; số step theo boot profile RoT là TBD
+      width: 16.0
+  - p: Mỗi stage gửi REPORT_STAGE_COMPLETE cho step của chính nó như giao dịch mailbox đầu tiên sau khi nhận quyền,
+      rồi mới yêu cầu xác thực step kế tiếp. REPORT của step n mở khóa các vùng until handoff của step nhỏ hơn n.
+      U-Boot là bên báo step 3, qua driver mailbox của U-Boot; OpenSBI không dùng mailbox. Hai điều kiện nằm ngoài
+      U-Boot nhưng chặn toàn chuỗi. Thứ nhất, RoT-FW hiện trả POLICY_DENIED cho FIT_META ở step 3, nên boot state
+      không tới được STEP_3_OK. Thứ hai, Linux cần driver mailbox để gửi REPORT(4), nếu không hệ thống không vào
+      OS_RUNNING và vùng U-Boot S-mode vẫn bị khóa.
+  - figure:
+      id: architecture_verification_paths
+      src: s3_7.png
+      caption: 'Chuỗi tin cậy: RoT xác thực bundle OpenSBI, U-Boot và toàn bộ FIT Linux'
+      width: 13.0
+  - p: Ở step 4, RoT hash toàn bộ file FIT tại `fit_addr`, gồm metadata, Kernel, DTB và initramfs; sửa một byte
+      bất kỳ đều làm chữ ký RoT sai. `bootm` sau đó copy Kernel, DTB, initramfs từ chính vùng đã xác thực; mã copy
+      thuộc U-Boot, vốn đã được RoT xác thực ở step 3. FDT được `bootm` sửa sau khi copy, đây là sửa đổi của mã
+      tin cậy. Policy KERNEL của RoT không khóa vùng nhớ, nên U-Boot không được ghi vào vùng FIT từ lúc verify tới
+      khi `bootm` copy xong. Chữ ký FIT của U-Boot là lớp bổ sung tùy chọn; khi dùng, khóa nằm trong control DTB
+      nên control DTB phải thuộc phần byte RoT đã xác thực ở step 3.
+  - figure:
+      id: architecture_rot_mailbox
+      src: s3_9.png
+      caption: Kết nối U-Boot S-mode với RoT-FW qua boot mailbox và DDR dùng chung
+      width: 16.0
+  - p: 'U-Boot chỉ dùng bốn lệnh: REPORT_STAGE_COMPLETE, GET_VERSION, GET_BOOT_STATE và VERIFY_IMAGE với START=0.
+      Khởi động, giữ, thả hay cập nhật firmware của NPU, LPU, DSP (VERIFY_IMAGE với START=1, CORE_HOLD, CORE_RELEASE)
+      do Linux thực hiện sau khi boot, nằm ngoài phạm vi U-Boot. Vùng RoT đang kiểm tra hoặc đã khóa theo policy
+      bị chặn ghi ở phần cứng; U-Boot ghi nhầm vào đó sẽ gặp lỗi bus (store access fault).'
+  - p: U-Boot không gửi payload qua mailbox. Request chỉ mang opcode, tham số và địa chỉ; RoT tự đọc header tại
+      ADDR1 và payload tại load_address bằng DMA, không qua cache của CPU. Vì vậy U-Boot phải clean cache trước
+      khi ghi CMD. Mailbox Client truy cập thanh ghi bằng MMIO 32-bit đơn, polling RSP_READY và không dùng IRQ.
+      OpenSBI phải cấp quyền PMP cho S-mode tới vùng mailbox; base address và quyền truy cập còn TBD_HW.
+  - p: Những quyết định còn mở gồm việc nhóm RoT chấp nhận payload KERNEL là FIT, giới hạn kích thước và window
+      DDR của image KERNEL, thời gian xử lý tối đa của một request, timeout phía U-Boot, xử lý race giữa abort và
+      response, cache maintenance, có giữ chữ ký FIT của U-Boot hay không. Không được fallback từ một image xác
+      thực thất bại sang raw image chưa xác thực.
+- heading: Thuật ngữ và viết tắt
+  role: glossary
+  body:
+  - glossary: auto
+- heading: Phân bổ yêu cầu
+  role: allocation
+  appendix: true
+  body:
+  - allocation:
+      of: SR
+      by: AD
+      field: satisfies
+      caption: Liên kết System Requirement đến Software Spec
+      cols:
+      - UBOOT-SR
+      - Tên yêu cầu
+      - UBOOT-SWS
+      widths:
+      - 4.0
+      - 6.2
+      - 6.3
+      all: true

@@ -1,0 +1,66 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" compressed="false" agent="STD-FLOWCHART-01 v1.3">
+  <diagram id="s3_7" name="s3_7">
+    <mxGraphModel dx="1000" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="695" pageHeight="524" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <object id="otp" label="OTP của RoT&lt;br&gt;khóa xác thực" flowType="block">
+          <mxCell style="whiteSpace=wrap;html=1;shadow=0;glass=0;fontFamily=Arial;fontSize=14;fontStyle=1;strokeColor=#000000;strokeWidth=1.5;align=center;verticalAlign=middle;shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=16;fillColor=#DAE8FC;fontColor=#1F4E79;" vertex="1" parent="1">
+            <mxGeometry x="110" y="20" width="240" height="56" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="bun" label="RoT xác thực bundle&lt;br&gt;OpenSBI, U-Boot, DTB" flowType="block">
+          <mxCell style="whiteSpace=wrap;html=1;shadow=0;glass=0;fontFamily=Arial;fontSize=14;fontStyle=1;strokeColor=#000000;strokeWidth=1.5;align=center;verticalAlign=middle;shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=16;fillColor=#FFF2CC;fontColor=#7F6000;dashed=1;dashPattern=6 4;" vertex="1" parent="1">
+            <mxGeometry x="110" y="116" width="240" height="56" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="fit" label="RoT xác thực toàn bộ FIT&lt;br&gt;Kernel, DTB, initramfs" flowType="block">
+          <mxCell style="whiteSpace=wrap;html=1;shadow=0;glass=0;fontFamily=Arial;fontSize=14;fontStyle=1;strokeColor=#000000;strokeWidth=1.5;align=center;verticalAlign=middle;shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=16;fillColor=#FFF2CC;fontColor=#7F6000;dashed=1;dashPattern=6 4;" vertex="1" parent="1">
+            <mxGeometry x="110" y="212" width="240" height="56" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="sig" label="Chữ ký FIT của U-Boot là lớp&lt;br&gt;kiểm tra tùy chọn trong bootm" flowType="note">
+          <mxCell style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Arial;fontSize=12;fontStyle=0;fontColor=#7F6000;fillColor=#FFF2CC;strokeColor=#000000;strokeWidth=1;" vertex="1" parent="1">
+            <mxGeometry x="425" y="214" width="230" height="52" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="dec" label="RoT trả PASS?" flowType="decision">
+          <mxCell style="whiteSpace=wrap;html=1;shadow=0;glass=0;fontFamily=Arial;fontSize=14;fontStyle=1;strokeColor=#000000;strokeWidth=1.5;align=center;verticalAlign=middle;rhombus;perimeter=rhombusPerimeter;fillColor=#DAE8FC;fontColor=#1F4E79;" vertex="1" parent="1">
+            <mxGeometry x="120" y="308" width="220" height="80" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="stop" label="Dừng boot&lt;br&gt;không fallback" flowType="block">
+          <mxCell style="whiteSpace=wrap;html=1;shadow=0;glass=0;fontFamily=Arial;fontSize=14;fontStyle=1;strokeColor=#000000;strokeWidth=1.5;align=center;verticalAlign=middle;shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=16;fillColor=#FFE6CC;fontColor=#A04000;" vertex="1" parent="1">
+            <mxGeometry x="430" y="320" width="220" height="56" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="boot" label="bootm trên vùng&lt;br&gt;đã xác thực" flowType="block">
+          <mxCell style="whiteSpace=wrap;html=1;shadow=0;glass=0;fontFamily=Arial;fontSize=14;fontStyle=1;strokeColor=#000000;strokeWidth=1.5;align=center;verticalAlign=middle;shape=rectangle;rounded=1;absoluteArcSize=1;arcSize=16;fillColor=#D5E8D4;fontColor=#1E5631;" vertex="1" parent="1">
+            <mxGeometry x="110" y="428" width="240" height="56" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="gap" label="Từ PASS tới khi bootm copy xong&lt;br&gt;không ghi vào vùng FIT" flowType="note">
+          <mxCell style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Arial;fontSize=12;fontStyle=0;fontColor=#7F6000;fillColor=#FFF2CC;strokeColor=#000000;strokeWidth=1;" vertex="1" parent="1">
+            <mxGeometry x="425" y="430" width="230" height="52" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell id="s3_7-e1" value="kiểm chữ ký" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;startArrow=none;align=left;verticalAlign=middle;spacingLeft=10;" edge="1" parent="1" source="otp" target="bun">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s3_7-e2" value="U-Boot tin cậy&lt;br&gt;gửi VERIFY_IMAGE" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;startArrow=none;align=left;verticalAlign=middle;spacingLeft=10;" edge="1" parent="1" source="bun" target="fit">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s3_7-e3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;startArrow=none;" edge="1" parent="1" source="fit" target="dec">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="s3_7-e4" value="Có" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;startArrow=none;align=left;verticalAlign=middle;spacingLeft=10;" edge="1" parent="1" source="dec" target="boot">
+          <mxGeometry relative="1" as="geometry" x="-0.3" />
+        </mxCell>
+        <mxCell id="s3_7-e5" value="Không" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;startArrow=none;align=center;verticalAlign=bottom;spacingBottom=8;" edge="1" parent="1" source="dec" target="stop">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

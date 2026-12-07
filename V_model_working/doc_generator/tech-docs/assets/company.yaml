@@ -1,0 +1,8 @@
+# Company identity used as defaults by `techdocs.py init`. Source: QĐ 408/QĐ-VSI-TH (08/08/2026), Điều 8:
+# the issuing unit Trung tâm Bán dẫn Viettel is under Tập đoàn Công nghiệp - Viễn thông Quân đội (no longer VHT).
+# A project's docs.config.yaml can still override any of these.
+organization_parent: "Tập đoàn Công nghiệp - Viễn thông Quân đội"
+organization: "Trung tâm Bán dẫn Viettel"
+classification: "LƯU HÀNH NỘI BỘ"
+footer_notice: "Tài liệu này thuộc sở hữu của Viettel. Việc phát tán, sử dụng trái phép bị nghiêm cấm"
+end_mark: false        # no "./." at the end of technical documents

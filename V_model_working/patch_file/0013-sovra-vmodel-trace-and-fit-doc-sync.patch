@@ -1,0 +1,275 @@
+diff --git a/arch/riscv/dts/viettel-sovra-rocket.dts b/arch/riscv/dts/viettel-sovra-rocket.dts
+index e2eb933a44..2a612ef6ba 100644
+--- a/arch/riscv/dts/viettel-sovra-rocket.dts
++++ b/arch/riscv/dts/viettel-sovra-rocket.dts
+@@ -1,5 +1,8 @@
+ // SPDX-License-Identifier: GPL-2.0+
+ /*
++ * @brief Rocket external-SPI-NOR profile for the SOVRA boot configuration.
++ * @dd UBOOT-SDD-DRV-001, UBOOT-SDD-DRV-002, UBOOT-SDD-ENV-002, UBOOT-SDD-MEM-001
++ *
+  * Rocket external-SPI-NOR profile for rocket_externel_flash.bit.
+  *
+  * This is derived from rocker_external_flash/rocket_externel_flash.dts:
+diff --git a/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.c b/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.c
+index 03d934e7ec..6c80524a3d 100644
+--- a/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.c
++++ b/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.c
+@@ -2,11 +2,23 @@
+ 
+ #include <stdio.h>
+ 
++/**
++ * @brief Initialize board-specific state before the boot policy runs.
++ * @dd UBOOT-SDD-BOOT-002
++ *
++ * @return 0 when board initialization completes.
++ */
+ int board_init(void)
+ {
+ 	return 0;
+ }
+ 
++/**
++ * @brief Report the selected Viettel SOVRA Rocket board on the console.
++ * @dd UBOOT-SDD-DRV-001, UBOOT-SDD-ERR-003
++ *
++ * @return 0 after the board identification message is emitted.
++ */
+ int checkboard(void)
+ {
+ 	puts("Board: Viettel SOVRA Rocket ZCU102\n");
+diff --git a/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env b/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env
+index 84726befc9..d7c01d820a 100644
+--- a/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env
++++ b/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env
+@@ -7,22 +7,58 @@ stderr=serial
+ 
+ bootdelay=1
+ menucmd=bootmenu -1
++/**
++ * @brief Define the enabled boot menu and autoboot policy.
++ * @dd UBOOT-SDD-BOOT-002
++ * @trace UBOOT_DD_0002
++ */
+ bootmenu_0=Boot from QSPI=run boot_qspi
+ bootmenu_1=Boot from eMMC=echo eMMC controller unavailable; false
+ bootmenu_2=U-boot console=echo U-Boot console
+ 
++/**
++ * @brief Keep runtime Kernel, DTB and initramfs destinations inside DDR.
++ * @dd UBOOT-SDD-MEM-001
++ * @trace UBOOT_DD_0018
++ */
+ kernel_addr_r=0x81000000
+ fdt_addr_r=0x82000000
+ ramdisk_addr_r=0x84000000
+-
++/**
++ * @brief Keep QSPI boot artifacts separate from the external Environment store.
++ * @dd UBOOT-SDD-MEM-002
++ * @trace UBOOT_DD_0019
++ */
+ qspi_dtb_addr=0xc0500000
+ qspi_kernel_addr=0xc0600000
+ qspi_rootfs_addr=0xc1a00000
+ 
++/**
++ * @brief Report a stable boot error and retain control in U-Boot.
++ * @dd UBOOT-SDD-ERR-003
++ * @trace UBOOT_DD_0036
++ */
+ boot_fail=echo [VIETTEL SOVRA BOOT] ERROR: ${boot_errmsg}; false
++/* @dd UBOOT-SDD-ERR-004 */
++/* @trace UBOOT_DD_0037 */
+ check_dtb=if fdt addr -q ${qspi_dtb_addr}; then true; else setenv boot_errmsg no_valid_dtb_at_${qspi_dtb_addr}; false; fi
+ check_kernel=setexpr kernel_magic_addr ${qspi_kernel_addr} + 0x38; if itest.l *${kernel_magic_addr} == 0x05435352; then true; else setenv boot_errmsg no_riscv_image_at_${qspi_kernel_addr}; false; fi
+ get_rootfs_size=if fdt addr -q ${qspi_dtb_addr} && fdt get value rootfs_start /chosen linux,initrd-start 1 && fdt get value rootfs_end /chosen linux,initrd-end 1; then setexpr rootfs_size ${rootfs_end} - ${rootfs_start}; else setenv boot_errmsg initrd_size_missing_in_source_dtb; false; fi
++/**
++ * @brief Reject raw-QSPI failures before handoff and finish through boot_fail.
++ * @dd UBOOT-SDD-BOOT-003
++ * @trace UBOOT_DD_0003
++ */
++/**
++ * @brief Prepare raw Image handoff inputs and call booti.
++ * @dd UBOOT-SDD-BOOT-007
++ * @trace UBOOT_DD_0007
++ */
++/**
++ * @brief Validate raw Image magic and select the baseline booti path.
++ * @dd UBOOT-SDD-BOOT-008
++ * @trace UBOOT_DD_0008
++ */
+ boot_qspi=setenv boot_errmsg; if run check_dtb && run check_kernel && run get_rootfs_size; then if fdt header get fdt_size totalsize && cp.b ${qspi_dtb_addr} ${fdt_addr_r} ${fdt_size} && setexpr kernel_size_addr ${qspi_kernel_addr} + 0x10 && setexpr.l kernel_size *${kernel_size_addr} && cp.b ${qspi_kernel_addr} ${kernel_addr_r} ${kernel_size} && cp.b ${qspi_rootfs_addr} ${ramdisk_addr_r} ${rootfs_size}; then booti ${kernel_addr_r} ${ramdisk_addr_r}:${rootfs_size} ${fdt_addr_r}; setenv boot_errmsg booti_returned; fi; fi; run boot_fail
+ 
+ # Development-only JTAG boot: debugger preloads images and sets jtag_initrd_size.
+diff --git a/common/autoboot.c b/common/autoboot.c
+index cf228bcc1b..f902ab53a4 100644
+--- a/common/autoboot.c
++++ b/common/autoboot.c
+@@ -484,6 +484,14 @@ const char *bootdelay_process(void)
+ 	return s;
+ }
+ 
++/**
++ * @brief Run the boot command or open the development boot menu after abort.
++ * @dd UBOOT-SDD-BOOT-002, UBOOT-SDD-ERR-004
++ *
++ * @param[in] s Boot command selected by the active boot policy.
++ * @return This function does not return a status; command errors remain in
++ *         the U-Boot command context.
++ */
+ void autoboot_command(const char *s)
+ {
+ 	bool aborted = false;
+diff --git a/doc/board/viettel/viettel_sovra_rocket.rst b/doc/board/viettel/viettel_sovra_rocket.rst
+index f9a74889e6..f3009a64f2 100644
+--- a/doc/board/viettel/viettel_sovra_rocket.rst
++++ b/doc/board/viettel/viettel_sovra_rocket.rst
+@@ -3,9 +3,9 @@
+ Viettel SOVRA Rocket (CVA6) ZCU102
+ ===================================
+ 
+-This is an initial, non-secure, raw-QSPI profile for a CVA6 system. It is a
+-source and build baseline only; it is not evidence that an FPGA image or board
+-boots it.
++This target runs U-Boot in RISC-V S-mode on the Rocket system implemented in
++the ZCU102 programmable logic. The PS-QSPI contents are exposed to Rocket by a
++linear read aperture; U-Boot does not drive the ZynqMP GQSPI controller.
+ 
+ Build
+ -----
+@@ -22,17 +22,23 @@ explicitly:
+ For an out-of-tree build, pass the same ``KBUILD_DEFCONFIG`` and ``O=`` values
+ to the first command.
+ 
+-Initial boot policy
+--------------------
++Boot policy
++-----------
++
++The default ``boot_targets`` contains only ``qspi``. ``distro_bootcmd`` calls
++``boot_qspi``, which reads a Linux runtime DTB, a RISC-V Linux Image and an
++initrd through the linear QSPI aperture, copies them to DRAM, then invokes
++``booti``. Network support is disabled. MMC is disabled until a controller is
++described and validated.
+ 
+-The default environment in
+-``board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env`` attempts only ``boot_qspi``.
+-It reads a control DTB, a RISC-V Linux Image and an initrd through the approved
+-QSPI memory aperture, copies them to DRAM, then invokes ``booti``.
++The default ``bootdelay`` is one second. Interrupting autoboot opens an ASCII
++menu with QSPI, unavailable eMMC and U-Boot console entries. A saved
++environment may override ``bootdelay``; the board code does not rewrite it on
++every boot. ``boot_jtag`` is a development-only raw ``booti`` path for images
++preloaded into DRAM.
+ 
+-The following values are placeholders inherited from the earlier Rocket
+-profile and must be approved against RTL, the FPGA bitstream and the product
+-flash layout before board use:
++The following values are hardware contracts and must remain synchronized with
++RTL, the FPGA bitstream and the programmed flash layout:
+ 
+ * DRAM base and size;
+ * QSPI aperture and artifact addresses;
+@@ -40,20 +46,37 @@ flash layout before board use:
+ * the DT ``timebase-frequency`` value, currently 500 kHz;
+ * load addresses and the initrd boundary properties in the source DTB.
+ 
+-The profile intentionally does not add MMC, Ethernet, USB, SPI-NOR driver
+-support or generic distro boot targets. Add a device only after its hardware
+-and Driver Model contracts are proven.
++The control DTB built into U-Boot describes the bootloader's Rocket hardware.
++It is distinct from the Linux runtime DTB copied from QSPI.
++
++FIT signature boundary
++----------------------
++
++The configuration enables FIT, SHA-256 and RSA signature verification. A
++normal ``make`` output does not contain a trust key. The host helper
++``tools/sovra-sign-fit.py`` signs a FIT and adds its public key, marked
++``required = "conf"``, to a copy of the control DTB. Concatenate that keyed
++control DTB with ``u-boot-nodtb.bin`` to form the matching keyed U-Boot image.
+ 
+-Security and persistence boundary
+----------------------------------
++The default QSPI and JTAG policies still use raw ``booti``. They bypass FIT
++verification and are retained for development, so this profile is not a
++production fail-closed secure-boot chain. A signed FIT must be started with
++``bootm`` using the matching keyed U-Boot image.
+ 
+-``CONFIG_FIT`` is enabled for future image packaging, but
+-``CONFIG_FIT_SIGNATURE`` is disabled. This board does not provide a control-DT
+-signature key and does not claim verified boot. The active raw-QSPI path uses
+-``booti`` and therefore performs no FIT signature verification.
++Environment persistence
++-----------------------
++
++The environment is stored redundantly in the external Winbond SPI NOR on
++SiFive SPI bus 1, chip select 0. ENVA starts at ``0x00700000`` and ENVB at
++``0x00780000``; each environment is ``0x00020000`` bytes. The SOVRA-specific
++save path validates flash geometry and reads back the new copy before retiring
++the previous one. This does not replace power-loss and recovery testing on the
++actual flash device.
++
++Validation boundary
++-------------------
+ 
+-``CONFIG_ENV_IS_NOWHERE`` is intentional. There is no saved environment,
+-``board_late_init()`` policy rewrite, external-NOR update command or A/B
+-environment layout in this initial patch. These features must be added only
+-with an approved flash map, erase-size evidence, readback/recovery tests and a
+-defined boot path for every updated artifact.
++The development signed-FIT positive path has been exercised on ZCU102 through
++Linux ``login:``. Host signature tests cover unsigned, wrong-key and tampered
++FIT rejection. Board negative tests, environment power-loss testing and a
++production root of trust remain separate acceptance gates.
+diff --git a/env/sf.c b/env/sf.c
+index 3a8121c439..58f84480de 100644
+--- a/env/sf.c
++++ b/env/sf.c
+@@ -66,6 +66,13 @@ static int setup_flash_device(struct spi_flash **env_flash)
+ }
+ 
+ #if defined(CONFIG_ENV_OFFSET_REDUND)
++/**
++ * @brief Save redundant Environment data and verify the written copy.
++ * @dd UBOOT-SDD-ENV-002, UBOOT-SDD-ENV-003, UBOOT-SDD-ENV-004
++ *
++ * @return 0 when the Environment is saved and read back correctly;
++ *         a negative error code otherwise.
++ */
+ static int env_sf_save(void)
+ {
+ 	env_t	env_new;
+diff --git a/include/configs/viettel_sovra_rocket.h b/include/configs/viettel_sovra_rocket.h
+index 51e422be80..22f9bf330d 100644
+--- a/include/configs/viettel_sovra_rocket.h
++++ b/include/configs/viettel_sovra_rocket.h
+@@ -7,6 +7,10 @@
+ #ifndef __CONFIG_VIETTEL_SOVRA_ROCKET_H
+ #define __CONFIG_VIETTEL_SOVRA_ROCKET_H
+ 
++/**
++ * @brief Register the QSPI boot target used by the board boot policy.
++ * @dd UBOOT-SDD-BOOT-002, UBOOT-SDD-BOOT-003
++ */
+ #define BOOT_TARGET_DEVICES(func) func(SOVRA_QSPI, qspi, na)
+ #define BOOTENV_DEV_SOVRA_QSPI(devtypeu, devtypel, instance) \
+ 	"bootcmd_qspi=run boot_qspi\0"
+diff --git a/tools/sovra-sign-fit.py b/tools/sovra-sign-fit.py
+index 3d6fc01209..2c792320c0 100755
+--- a/tools/sovra-sign-fit.py
++++ b/tools/sovra-sign-fit.py
+@@ -11,6 +11,11 @@ import tempfile
+ 
+ 
+ def main():
++    """Create a signed FIT and matching control-DTB for the secure-boot flow.
++
++    @dd UBOOT-SDD-IMG-001, UBOOT-SDD-IMG-002, UBOOT-SDD-SEC-001
++    @return None; argparse or subprocess failures terminate with an error.
++    """
+     parser = argparse.ArgumentParser(description=__doc__)
+     for name in ('its', 'control-dtb', 'key-dir', 'mkimage', 'fit-check-sign',
+                  'out-fit', 'out-dtb'):

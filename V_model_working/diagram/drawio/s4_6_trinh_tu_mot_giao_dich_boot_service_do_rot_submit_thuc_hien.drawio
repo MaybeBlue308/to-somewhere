@@ -1,0 +1,138 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" compressed="false" agent="STD-FLOWCHART-01 v1.3">
+  <diagram id="s4_6" name="s4_6">
+    <mxGraphModel dx="1000" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="770" pageHeight="912" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <object id="s4_6-fr0" label="alt" flowType="frame">
+          <mxCell style="shape=umlFrame;whiteSpace=wrap;html=1;pointerEvents=0;width=42;height=24;fillColor=#DAE8FC;swimlaneFillColor=none;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=1;fontColor=#1F4E79;" vertex="1" parent="1">
+            <mxGeometry x="3" y="514" width="369" height="324" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="s4_6-g1" label="[RSP_READY trước timeout]" flowType="note">
+          <mxCell style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=13;fontStyle=1;fontColor=#000000;" vertex="1" parent="1">
+            <mxGeometry x="53" y="514" width="311" height="24" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="s4_6-el2" label="" flowType="note">
+          <mxCell style="line;strokeWidth=1.5;dashed=1;dashPattern=6 4;html=1;strokeColor=#000000;" vertex="1" parent="1">
+            <mxGeometry x="3" y="657" width="369" height="10" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="s4_6-g3" label="[hết timeout]" flowType="note">
+          <mxCell style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontFamily=Arial;fontSize=13;fontStyle=1;fontColor=#000000;" vertex="1" parent="1">
+            <mxGeometry x="11" y="666" width="353" height="22" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="ub" label="U-Boot&lt;br&gt;rot_submit()" flowType="participant">
+          <mxCell style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;rounded=1;size=52;fillColor=#DAE8FC;fontColor=#1F4E79;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+            <mxGeometry x="15" y="20" width="140" height="852" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="mbx" label="Boot mailbox" flowType="participant">
+          <mxCell style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;rounded=1;size=52;fillColor=#DAE8FC;fontColor=#1F4E79;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+            <mxGeometry x="220" y="20" width="140" height="852" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="rot" label="RoT-FW" flowType="participant">
+          <mxCell style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;rounded=1;size=52;fillColor=#FFF2CC;fontColor=#7F6000;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+            <mxGeometry x="425" y="20" width="140" height="852" as="geometry" />
+          </mxCell>
+        </object>
+        <object id="ddr" label="DDR" flowType="participant">
+          <mxCell style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;rounded=1;size=52;fillColor=#DAE8FC;fontColor=#1F4E79;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=14;fontStyle=1;" vertex="1" parent="1">
+            <mxGeometry x="590" y="20" width="140" height="852" as="geometry" />
+          </mxCell>
+        </object>
+        <mxCell id="s4_6-m1" value="clean cache vùng RoT đọc" edge="1" parent="1" source="ub" target="ub" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;align=left;verticalAlign=bottom;spacingBottom=6;startArrow=none;exitX=0.5;exitY=0.11737;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.13850;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="121" y="120" />
+              <mxPoint x="121" y="138" />
+            </Array>
+            <mxPoint x="-28" y="-9" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s4_6-m2" value="đọc STATUS tới BUSY = 0" edge="1" parent="1" source="ub" target="mbx" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;align=left;verticalAlign=bottom;spacingBottom=6;startArrow=none;exitX=0.5;exitY=0.17840;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.17840;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-92" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s4_6-m3" value="ghi PARAM, ADDR1, ADDR2" edge="1" parent="1" source="ub" target="mbx" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;align=left;verticalAlign=bottom;spacingBottom=6;startArrow=none;exitX=0.5;exitY=0.21831;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.21831;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-92" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s4_6-m4" value="fence, ghi CMD sau cùng" edge="1" parent="1" source="ub" target="mbx" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;align=left;verticalAlign=bottom;spacingBottom=6;startArrow=none;exitX=0.5;exitY=0.25822;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.25822;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-92" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s4_6-m5" value="request, BUSY = 1" edge="1" parent="1" source="mbx" target="rot" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;align=left;verticalAlign=bottom;spacingBottom=6;startArrow=none;exitX=0.5;exitY=0.29812;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.29812;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-92" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s4_6-m6" value="DMA đọc header&lt;br&gt;và payload" edge="1" parent="1" source="rot" target="ddr" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;align=left;verticalAlign=bottom;spacingBottom=6;startArrow=none;exitX=0.5;exitY=0.35681;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.35681;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-72" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s4_6-m7" value="kiểm header,&lt;br&gt;chữ ký" edge="1" parent="1" source="rot" target="rot" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;align=left;verticalAlign=bottom;spacingBottom=6;startArrow=none;exitX=0.5;exitY=0.41549;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.43662;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="531" y="374" />
+              <mxPoint x="531" y="392" />
+            </Array>
+            <mxPoint x="-28" y="-9" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s4_6-m8" value="RSP_READY&lt;br&gt;RDATA, STATUS" edge="1" parent="1" source="rot" target="mbx" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;align=right;verticalAlign=bottom;spacingBottom=6;startArrow=none;exitX=0.5;exitY=0.49531;exitDx=0;exitDy=0;exitPerimeter=0;dashed=1;dashPattern=6 4;entryX=0.5;entryY=0.49531;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="92" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s4_6-m9" value="đọc STATUS, RDATA" edge="1" parent="1" source="ub" target="mbx" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;align=left;verticalAlign=bottom;spacingBottom=6;startArrow=none;exitX=0.5;exitY=0.64789;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.64789;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-92" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s4_6-m10" value="ghi CTRL.RSP_ACK" edge="1" parent="1" source="ub" target="mbx" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;align=left;verticalAlign=bottom;spacingBottom=6;startArrow=none;exitX=0.5;exitY=0.68779;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.68779;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-92" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s4_6-m11" value="BUSY = 0, IDLE" edge="1" parent="1" source="mbx" target="ub" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;align=right;verticalAlign=bottom;spacingBottom=6;startArrow=none;exitX=0.5;exitY=0.72770;exitDx=0;exitDy=0;exitPerimeter=0;dashed=1;dashPattern=6 4;entryX=0.5;entryY=0.72770;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="92" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s4_6-m12" value="ghi CTRL.ABORT" edge="1" parent="1" source="ub" target="mbx" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;align=left;verticalAlign=bottom;spacingBottom=6;startArrow=none;exitX=0.5;exitY=0.81455;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.81455;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="-92" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s4_6-m13" value="BUSY = 0" edge="1" parent="1" source="mbx" target="ub" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;align=right;verticalAlign=bottom;spacingBottom=6;startArrow=none;exitX=0.5;exitY=0.85446;exitDx=0;exitDy=0;exitPerimeter=0;dashed=1;dashPattern=6 4;entryX=0.5;entryY=0.85446;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="92" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="s4_6-m14" value="trả timeout,&lt;br&gt;chặn handoff" edge="1" parent="1" source="ub" target="ub" style="edgeStyle=orthogonalEdgeStyle;rounded=0;curved=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;endSize=8;jumpStyle=arc;jumpSize=8;strokeColor=#000000;strokeWidth=1.5;fontFamily=Arial;fontSize=13;fontStyle=0;fontColor=#000000;labelBackgroundColor=none;align=left;verticalAlign=bottom;spacingBottom=6;startArrow=none;exitX=0.5;exitY=0.91315;exitDx=0;exitDy=0;exitPerimeter=0;entryX=0.5;entryY=0.93427;entryDx=0;entryDy=0;entryPerimeter=0;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="121" y="798" />
+              <mxPoint x="121" y="816" />
+            </Array>
+            <mxPoint x="-28" y="-9" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <object id="s4_6-n8" label="U-Boot polling STATUS, không IRQ" flowType="note">
+          <mxCell style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;fontFamily=Arial;fontSize=12;fontStyle=0;fontColor=#7F6000;fillColor=#FFF2CC;strokeColor=#000000;strokeWidth=1;" vertex="1" parent="1">
+            <mxGeometry x="55" y="462" width="265" height="30" as="geometry" />
+          </mxCell>
+        </object>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

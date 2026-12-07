@@ -1,0 +1,114 @@
+From 848e406177a42326ac15b35657c8f048e90d8aa4 Mon Sep 17 00:00:00 2001
+From: Phomai <phomai@es>
+Date: Mon, 9 Nov 2026 09:04:03 +0700
+Subject: [PATCH] doc: update Viettel SOVRA Rocket operating boundary
+
+---
+ doc/board/viettel/viettel_sovra_rocket.rst | 75 ++++++++++++++--------
+ 1 file changed, 49 insertions(+), 26 deletions(-)
+
+diff --git a/doc/board/viettel/viettel_sovra_rocket.rst b/doc/board/viettel/viettel_sovra_rocket.rst
+index f9a74889e6..f3009a64f2 100644
+--- a/doc/board/viettel/viettel_sovra_rocket.rst
++++ b/doc/board/viettel/viettel_sovra_rocket.rst
+@@ -3,9 +3,9 @@
+ Viettel SOVRA Rocket (CVA6) ZCU102
+ ===================================
+ 
+-This is an initial, non-secure, raw-QSPI profile for a CVA6 system. It is a
+-source and build baseline only; it is not evidence that an FPGA image or board
+-boots it.
++This target runs U-Boot in RISC-V S-mode on the Rocket system implemented in
++the ZCU102 programmable logic. The PS-QSPI contents are exposed to Rocket by a
++linear read aperture; U-Boot does not drive the ZynqMP GQSPI controller.
+ 
+ Build
+ -----
+@@ -22,17 +22,23 @@ explicitly:
+ For an out-of-tree build, pass the same ``KBUILD_DEFCONFIG`` and ``O=`` values
+ to the first command.
+ 
+-Initial boot policy
+--------------------
++Boot policy
++-----------
++
++The default ``boot_targets`` contains only ``qspi``. ``distro_bootcmd`` calls
++``boot_qspi``, which reads a Linux runtime DTB, a RISC-V Linux Image and an
++initrd through the linear QSPI aperture, copies them to DRAM, then invokes
++``booti``. Network support is disabled. MMC is disabled until a controller is
++described and validated.
+ 
+-The default environment in
+-``board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env`` attempts only ``boot_qspi``.
+-It reads a control DTB, a RISC-V Linux Image and an initrd through the approved
+-QSPI memory aperture, copies them to DRAM, then invokes ``booti``.
++The default ``bootdelay`` is one second. Interrupting autoboot opens an ASCII
++menu with QSPI, unavailable eMMC and U-Boot console entries. A saved
++environment may override ``bootdelay``; the board code does not rewrite it on
++every boot. ``boot_jtag`` is a development-only raw ``booti`` path for images
++preloaded into DRAM.
+ 
+-The following values are placeholders inherited from the earlier Rocket
+-profile and must be approved against RTL, the FPGA bitstream and the product
+-flash layout before board use:
++The following values are hardware contracts and must remain synchronized with
++RTL, the FPGA bitstream and the programmed flash layout:
+ 
+ * DRAM base and size;
+ * QSPI aperture and artifact addresses;
+@@ -40,20 +46,37 @@ flash layout before board use:
+ * the DT ``timebase-frequency`` value, currently 500 kHz;
+ * load addresses and the initrd boundary properties in the source DTB.
+ 
+-The profile intentionally does not add MMC, Ethernet, USB, SPI-NOR driver
+-support or generic distro boot targets. Add a device only after its hardware
+-and Driver Model contracts are proven.
++The control DTB built into U-Boot describes the bootloader's Rocket hardware.
++It is distinct from the Linux runtime DTB copied from QSPI.
++
++FIT signature boundary
++----------------------
++
++The configuration enables FIT, SHA-256 and RSA signature verification. A
++normal ``make`` output does not contain a trust key. The host helper
++``tools/sovra-sign-fit.py`` signs a FIT and adds its public key, marked
++``required = "conf"``, to a copy of the control DTB. Concatenate that keyed
++control DTB with ``u-boot-nodtb.bin`` to form the matching keyed U-Boot image.
+ 
+-Security and persistence boundary
+----------------------------------
++The default QSPI and JTAG policies still use raw ``booti``. They bypass FIT
++verification and are retained for development, so this profile is not a
++production fail-closed secure-boot chain. A signed FIT must be started with
++``bootm`` using the matching keyed U-Boot image.
+ 
+-``CONFIG_FIT`` is enabled for future image packaging, but
+-``CONFIG_FIT_SIGNATURE`` is disabled. This board does not provide a control-DT
+-signature key and does not claim verified boot. The active raw-QSPI path uses
+-``booti`` and therefore performs no FIT signature verification.
++Environment persistence
++-----------------------
++
++The environment is stored redundantly in the external Winbond SPI NOR on
++SiFive SPI bus 1, chip select 0. ENVA starts at ``0x00700000`` and ENVB at
++``0x00780000``; each environment is ``0x00020000`` bytes. The SOVRA-specific
++save path validates flash geometry and reads back the new copy before retiring
++the previous one. This does not replace power-loss and recovery testing on the
++actual flash device.
++
++Validation boundary
++-------------------
+ 
+-``CONFIG_ENV_IS_NOWHERE`` is intentional. There is no saved environment,
+-``board_late_init()`` policy rewrite, external-NOR update command or A/B
+-environment layout in this initial patch. These features must be added only
+-with an approved flash map, erase-size evidence, readback/recovery tests and a
+-defined boot path for every updated artifact.
++The development signed-FIT positive path has been exercised on ZCU102 through
++Linux ``login:``. Host signature tests cover unsigned, wrong-key and tampered
++FIT rejection. Board negative tests, environment power-loss testing and a
++production root of trust remain separate acceptance gates.
+-- 
+2.43.0
+

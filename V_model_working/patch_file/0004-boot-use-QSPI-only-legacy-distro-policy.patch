@@ -1,0 +1,59 @@
+From bfd3596aa996438590c3ed6e2e591a7fb483df97 Mon Sep 17 00:00:00 2001
+From: Porting work <porting.invalid@example.invalid>
+Date: Mon, 2 Nov 2026 08:57:27 +0700
+Subject: [PATCH 4/8] boot: use QSPI-only legacy distro policy
+
+---
+ board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env | 2 --
+ configs/viettel_sovra_rocket_deconfig              | 3 ++-
+ include/configs/viettel_sovra_rocket.h      | 9 +++++++++
+ 3 files changed, 11 insertions(+), 3 deletions(-)
+
+diff --git a/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env b/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env
+index fbd2fd9c20b..70d3c415ed3 100644
+--- a/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env
++++ b/board/viettel/viettel_sovra_rocket/viettel_sovra_rocket.env
+@@ -3,8 +3,6 @@ stdout=serial
+ stderr=serial
+ 
+ bootdelay=1
+-bootcmd=run boot_qspi
+-boot_targets=qspi
+ menucmd=bootmenu -1
+ bootmenu_0=Boot from QSPI=run boot_qspi
+ bootmenu_1=Boot from eMMC=echo eMMC controller unavailable; false
+diff --git a/configs/viettel_sovra_rocket_deconfig b/configs/viettel_sovra_rocket_deconfig
+index 2eb35a4d5c3..2cf346c0b40 100644
+--- a/configs/viettel_sovra_rocket_deconfig
++++ b/configs/viettel_sovra_rocket_deconfig
+@@ -16,7 +16,8 @@ CONFIG_ENV_IS_NOWHERE=y
+ CONFIG_FIT=y
+ # CONFIG_FIT_SIGNATURE is not set
+ CONFIG_USE_BOOTCOMMAND=y
+-CONFIG_BOOTCOMMAND="run boot_qspi"
++CONFIG_DISTRO_DEFAULTS=y
++CONFIG_BOOTCOMMAND="run distro_bootcmd"
+ CONFIG_BOOTDELAY=1
+ CONFIG_VIETTEL_SOVRA_ROCKET_MENU_ON_ABORT=y
+ CONFIG_CMD_BOOTI=y
+diff --git a/include/configs/viettel_sovra_rocket.h b/include/configs/viettel_sovra_rocket.h
+index 5e1ff48f994..9b88fffaf7a 100644
+--- a/include/configs/viettel_sovra_rocket.h
++++ b/include/configs/viettel_sovra_rocket.h
+@@ -7,4 +7,13 @@
+ #ifndef __CONFIG_VIETTEL_SOVRA_ROCKET_H
+ #define __CONFIG_VIETTEL_SOVRA_ROCKET_H
+ 
++#define BOOT_TARGET_DEVICES(func) func(SOVRA_QSPI, qspi, na)
++#define BOOTENV_DEV_SOVRA_QSPI(devtypeu, devtypel, instance) \
++	"bootcmd_qspi=run boot_qspi\0"
++#define BOOTENV_DEV_NAME_SOVRA_QSPI(devtypeu, devtypel, instance) "qspi "
++
++#include <config_distro_bootcmd.h>
++
++#define CFG_EXTRA_ENV_SETTINGS BOOTENV
++
+ #endif
+-- 
+2.43.0
+

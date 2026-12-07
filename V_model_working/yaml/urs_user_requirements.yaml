@@ -1,0 +1,206 @@
+doc_type: URS
+doc_name: User-Requirements
+title: ĐẶC TẢ YÊU CẦU NGƯỜI DÙNG U-BOOT
+version: V0.1
+status: Draft
+date: '2026-11-26'
+item_fields:
+- - category
+  - Loại
+- - description
+  - Phát biểu
+- - priority
+  - Ưu tiên
+approvals:
+  prepared:
+    name: Nguyễn Đăng Khoa
+    date: '2026-11-26'
+  reviewed:
+    name: ''
+    date: ''
+  approved:
+    name: ''
+    date: ''
+history:
+- version: V0.1
+  date: '2026-11-26'
+  author: Nguyễn Đăng Khoa
+  change: Tạo mới tài liệu thiết kế U-boot theo chuẩn V-model
+sections:
+- heading: Giới thiệu
+  role: introduction
+  body:
+  - p: Các liên kết phân rã và tiêu chí kiểm chứng thuộc bản dự thảo và cần được review trước khi phát hành.
+  - p: Phiên bản thiết kế đang xét là U-Boot v2024.01 cho nền tảng SOVRA. Tài liệu này mô tả yêu cầu, thiết kế và
+      cách kiểm chứng; không coi các test case là kết quả đã thực thi.
+- heading: Bối cảnh sử dụng
+  role: context
+  body:
+  - p: Người dùng cần thiết bị khởi động được hệ điều hành Linux, biết kết quả và lỗi, sử dụng phần mềm được cho
+      phép. Người phát triển cần lựa chọn cấu hình khởi động và chẩn đoán trong phạm vi quyền được cấp. Boot source
+      và giao diện thực hiện được xác định ở các tầng bên dưới.
+  - note: UBOOT-UR-001 và UBOOT-AT-001 mô tả kết quả end-to-end quan sát trên thiết bị. Trách nhiệm riêng của U-Boot
+      kết thúc ở việc chuẩn bị artifact/FDT/bootargs và bàn giao hợp lệ cho Linux; U-Boot không cấu hình các dịch
+      vụ hay chức năng runtime của Linux. Phần trách nhiệm này được kiểm bằng SR/ST ở tầng dưới.
+- heading: Quy ước
+  role: conventions
+  body:
+  - table:
+      id: ur_conventions
+      caption: Quy ước mã, mức ưu tiên và trạng thái trong bộ tài liệu
+      cols:
+      - Quy ước
+      - Giá trị
+      - Ý nghĩa
+      widths:
+      - 3.6
+      - 5.2
+      - 7.7
+      rows:
+      - - Mã yêu cầu và thiết kế
+        - UBOOT-UR-nnn, UBOOT-SR-<nhóm>-nnn, UBOOT-SWS-nnn, UBOOT-SDD-<nhóm>-nnn
+        - Nhóm BOOT, ENV, HW, SEC, ERR cho yêu cầu hệ thống; BOOT, ENV, DRV, MEM, IMG, SEC, ERR cho thiết kế chi
+          tiết
+      - - Mã test
+        - UBOOT-AT-nnn, UBOOT-ST-<nhóm>-nnn, UBOOT-IT-nnn, UBOOT-UT-<nhóm>-nnn
+        - 'Mỗi test kiểm chứng ít nhất một mục cùng tầng: AT với UR, ST với SR, IT với SWS, UT với SDD'
+      - - Ưu tiên
+        - P1 bắt buộc, P2 nên có, P3 tuỳ chọn
+        - Bản V0.1 chỉ có yêu cầu P1
+      - - Trạng thái thiết kế
+        - BASELINE_MAPPED, PARTIAL_TBD, TARGET_BLOCKED
+        - Có vị trí mã trong baseline; có một phần; chưa có implementation hoặc hợp đồng
+      - - Trạng thái test
+        - AUTOMATED_HOST, NOT RUN, BLOCKED
+        - Đã có code chạy trên host; đặc tả xong nhưng chưa có kết quả; thiếu điều kiện để chạy
+      - - Giá trị chưa chốt
+        - TBD_HW, TBD_PRODUCT
+        - Phụ thuộc phần cứng hoặc quyết định sản phẩm; không được suy đoán
+- heading: Nhu cầu người dùng
+  role: requirements
+  body:
+  - table:
+      id: ur_id_catalog
+      caption: Yêu cầu chức năng
+      cols:
+      - ID
+      - Tên yêu cầu
+      - Phát biểu tóm tắt
+      - Loại
+      - Ưu tiên
+      widths:
+      - 2.4
+      - 3.6
+      - 6.2
+      - 2.2
+      - 2.1
+      rows:
+      - - UBOOT-UR-001
+        - Boot Linux từ QSPI Flash
+        - Khi nguồn boot QSPI được lựa chọn và thiết bị được cấp nguồn hoặc reset, hệ thống phải khởi động Linux
+          từ FIT image đã ký lưu trên PS QSPI Flash, chỉ sau khi image đó được xác thực.
+        - F — Functional
+        - P1 — bắt buộc
+      - - UBOOT-UR-002
+        - Boot Linux từ eMMC
+        - Khi nguồn boot eMMC được lựa chọn, hệ thống phải khởi động Linux từ boot artifact lưu trên eMMC.
+        - F — Functional
+        - P1 — bắt buộc
+      - - UBOOT-UR-003
+        - Hỗ trợ tftpboot trong quá trình phát triển
+        - Trong quá trình debug, được phép tải file từ TFTP server vào RAM phục vụ chẩn đoán, phát triển và thử
+          nghiệm nhanh hơn.
+        - F — Functional
+        - P1 — bắt buộc
+      - - UBOOT-UR-004
+        - Cập nhật firmware trong quá trình phát triển
+        - Trong quá trình phát triển, được phép cập nhật firmware lên các vùng lưu trữ được hỗ trợ và xác định được
+          kết quả cập nhật.
+        - F — Functional
+        - P1 — bắt buộc
+      - - UBOOT-UR-005
+        - Thay đổi biến môi trường U-Boot
+        - Người được cấp quyền phải có khả năng đọc, sửa và lưu các biến môi trường theo chính sách vận hành được
+          phê duyệt.
+        - F — Functional
+        - P1 — bắt buộc
+      - - UBOOT-UR-006
+        - Bảo mật quá trình boot từ U-boot lên Linux
+        - Hệ thống phải xác thực và kiểm tra tính toàn vẹn của các thành phần khởi động, và ngăn thực thi thành
+          phần không được phép.
+        - F — Functional
+        - P1 — bắt buộc
+      - - UBOOT-UR-007
+        - Xử lý lỗi và recovery khi boot thất bại
+        - Khi đã thử hết các boot source được phép mà không có image khởi động được, hệ thống phải báo từng nguyên
+          nhân và đi vào phương thức recovery đã phê duyệt.
+        - F — Functional
+        - P1 — bắt buộc
+  items:
+  - id: UBOOT-UR-001
+    title: Boot Linux từ QSPI Flash
+    description: Khi nguồn boot QSPI được lựa chọn và thiết bị được cấp nguồn hoặc reset, hệ thống phải khởi động
+      Linux từ FIT image đã ký lưu trên PS QSPI Flash, chỉ sau khi image đó được xác thực.
+    category: F
+    priority: P1 — bắt buộc
+  - id: UBOOT-UR-002
+    title: Boot Linux từ eMMC
+    description: Khi nguồn boot eMMC được lựa chọn, hệ thống phải khởi động Linux từ boot artifact lưu trên eMMC.
+    category: F
+    priority: P1 — bắt buộc
+  - id: UBOOT-UR-003
+    title: Hỗ trợ tftpboot trong quá trình phát triển
+    description: Trong quá trình debug, được phép tải file từ TFTP server vào RAM phục vụ chẩn đoán, phát triển
+      và thử nghiệm nhanh hơn.
+    category: F
+    priority: P1 — bắt buộc
+  - id: UBOOT-UR-004
+    title: Cập nhật firmware trong quá trình phát triển
+    description: Trong quá trình phát triển, được phép cập nhật firmware lên các vùng lưu trữ được hỗ trợ và xác
+      định được kết quả cập nhật.
+    category: F
+    priority: P1 — bắt buộc
+  - id: UBOOT-UR-005
+    title: Thay đổi biến môi trường U-Boot
+    description: Người được cấp quyền phải có khả năng đọc, sửa và lưu các biến môi trường theo chính sách vận hành
+      được phê duyệt.
+    category: F
+    priority: P1 — bắt buộc
+  - id: UBOOT-UR-006
+    title: Bảo mật quá trình boot từ U-boot lên Linux
+    description: Hệ thống phải xác thực và kiểm tra tính toàn vẹn của các thành phần khởi động, và ngăn thực thi
+      thành phần không được phép.
+    category: F
+    priority: P1 — bắt buộc
+  - id: UBOOT-UR-007
+    title: Xử lý lỗi và recovery khi boot thất bại
+    description: Khi đã thử hết các boot source được phép mà không có image khởi động được, hệ thống phải báo từng
+      nguyên nhân và đi vào phương thức recovery đã phê duyệt.
+    category: F
+    priority: P1 — bắt buộc
+- heading: Phân rã xuống yêu cầu hệ thống
+  role: allocation
+  body:
+  - allocation:
+      of: UR
+      by: SR
+      field: derives
+      caption: Liên kết User Requirement đến System Requirement
+      cols:
+      - UBOOT-UR
+      - Tên yêu cầu
+      - UBOOT-SR
+      widths:
+      - 4.0
+      - 6.2
+      - 6.3
+      all: true
+- heading: Giới hạn bản dự thảo
+  role: out_of_scope
+  body:
+  - p: Các giá trị địa chỉ, boot profile, key và mailbox cần được xác nhận từ baseline phần cứng và hợp đồng sản
+      phẩm.
+- heading: Thuật ngữ và viết tắt
+  role: glossary
+  body:
+  - glossary: auto

@@ -1,0 +1,29 @@
+digraph EnvRedundancy {
+  // Nguyên lý redundant Environment trên external SPI NOR: chọn bản hợp lệ khi đọc, ghi bản đối diện khi lưu.
+  graph [rankdir=TB, splines=ortho, nodesep=0.45, ranksep=0.45, pad=0.2, newrank=true, compound=true, bgcolor=white];
+  node [shape=box, style="rounded,filled", color="#000000", fillcolor="#DAE8FC", fontcolor="#1F4E79", penwidth=1.3, margin="0.16,0.1", width=2.1];
+  edge [color="#000000", penwidth=1.3, arrowsize=0.75, fontcolor="#000000"];
+
+  subgraph cluster_nor {
+    label="External SPI NOR, bus 1 CS 0"; labeljust=l; style="rounded,filled"; color="#000000"; fillcolor="#FFFFFF"; fontcolor="#000000"; margin=14; fontname="Arial Bold";
+    a [label="Bản A tại 0x00700000\nCRC, cờ active", fillcolor="#DAE8FC", color="#000000", fontcolor="#1F4E79", fontname="Arial Bold"];
+    b [label="Bản B tại 0x00780000\nCRC, cờ active", fillcolor="#DAE8FC", color="#000000", fontcolor="#1F4E79", fontname="Arial Bold"];
+  }
+
+  load     [label="env_sf_load\nđọc hai bản, kiểm CRC\nchọn bản active hợp lệ", fontname="Arial Bold"];
+  defaults [label="Environment mặc định\ntrong u-boot.bin\ndùng khi cả hai bản hỏng", fillcolor="#DAE8FC", color="#000000", fontcolor="#1F4E79", fontname="Arial Bold"];
+  runtime  [label="Environment runtime\nbootcmd, địa chỉ, boot policy", fillcolor="#D5E8D4", color="#000000", fontcolor="#1E5631", fontname="Arial Bold"];
+  save     [label="env_sf_save\nxoá và ghi bản không active\nreadback rồi đổi cờ", fontname="Arial Bold"];
+
+  a -> load;
+  b -> load;
+  load -> runtime [xlabel="bản hợp lệ"];
+  defaults -> runtime [style=dashed, color="#000000"];
+  runtime -> save [xlabel="saveenv"];
+  save -> b [lhead=cluster_nor, color="#000000", constraint=false];
+
+  { rank=same; a; b; }
+  a -> b [style=invis];
+  { rank=same; load; defaults; }
+  load -> defaults [style=invis];
+}

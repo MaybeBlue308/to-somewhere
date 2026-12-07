@@ -1,0 +1,90 @@
+digraph QspiLayout {
+  // Hai layout flash tách biệt: PS QSPI chứa boot artifact (aperture 0xC0000000), external SPI NOR chứa Environment.
+  graph [rankdir=TB, pad=0.1, ranksep=0.25, bgcolor=white];
+  node [shape=plain, color="#000000"];
+  edge [style=invis, color="#000000", fontcolor="#000000"];
+
+  ps [label=<
+<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" color="#000000">
+  <TR><TD COLSPAN="4" bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>PS QSPI 64 MiB: boot artifact, aperture 0xC0000000</b></font></TD></TR>
+  <TR>
+    <TD bgcolor="#DAE8FC" WIDTH="78"><font color="#1F4E79"><b>Offset</b></font></TD>
+    <TD bgcolor="#DAE8FC" WIDTH="130"><font color="#1F4E79"><b>Vùng</b></font></TD>
+    <TD bgcolor="#DAE8FC" WIDTH="62"><font color="#1F4E79"><b>Dự trữ</b></font></TD>
+    <TD bgcolor="#DAE8FC" WIDTH="170"><font color="#1F4E79"><b>Biến Environment</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#FFF2CC" ALIGN="LEFT" BALIGN="LEFT"><font color="#7F6000"><b>0x03FE0000</b></font></TD>
+    <TD bgcolor="#FFF2CC" ALIGN="LEFT" BALIGN="LEFT"><font color="#7F6000"><b>ENVB theo PDF</b></font></TD>
+    <TD bgcolor="#FFF2CC" ALIGN="LEFT" BALIGN="LEFT"><font color="#7F6000"><b>128 KiB</b></font></TD>
+    <TD bgcolor="#FFF2CC" ALIGN="LEFT" BALIGN="LEFT"><font color="#7F6000"><b>baseline không dùng</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#FFF2CC" ALIGN="LEFT" BALIGN="LEFT"><font color="#7F6000"><b>0x03FC0000</b></font></TD>
+    <TD bgcolor="#FFF2CC" ALIGN="LEFT" BALIGN="LEFT"><font color="#7F6000"><b>ENVA theo PDF</b></font></TD>
+    <TD bgcolor="#FFF2CC" ALIGN="LEFT" BALIGN="LEFT"><font color="#7F6000"><b>128 KiB</b></font></TD>
+    <TD bgcolor="#FFF2CC" ALIGN="LEFT" BALIGN="LEFT"><font color="#7F6000"><b>baseline không dùng</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#D5E8D4" ALIGN="LEFT" BALIGN="LEFT"><font color="#1E5631"><b>0x01A00000</b></font></TD>
+    <TD bgcolor="#D5E8D4" ALIGN="LEFT" BALIGN="LEFT"><font color="#1E5631"><b>rootfs.bin, initramfs</b></font></TD>
+    <TD bgcolor="#D5E8D4" ALIGN="LEFT" BALIGN="LEFT"><font color="#1E5631"><b>37,75 MiB</b></font></TD>
+    <TD bgcolor="#D5E8D4" ALIGN="LEFT" BALIGN="LEFT"><font color="#1E5631"><b>qspi_rootfs_addr<BR/>0xC1A00000</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#D5E8D4" ALIGN="LEFT" BALIGN="LEFT"><font color="#1E5631"><b>0x00600000</b></font></TD>
+    <TD bgcolor="#D5E8D4" ALIGN="LEFT" BALIGN="LEFT"><font color="#1E5631"><b>kernel.bin, Linux Image</b></font></TD>
+    <TD bgcolor="#D5E8D4" ALIGN="LEFT" BALIGN="LEFT"><font color="#1E5631"><b>20 MiB</b></font></TD>
+    <TD bgcolor="#D5E8D4" ALIGN="LEFT" BALIGN="LEFT"><font color="#1E5631"><b>qspi_kernel_addr<BR/>0xC0600000</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#D5E8D4" ALIGN="LEFT" BALIGN="LEFT"><font color="#1E5631"><b>0x00500000</b></font></TD>
+    <TD bgcolor="#D5E8D4" ALIGN="LEFT" BALIGN="LEFT"><font color="#1E5631"><b>dtb.dtb</b></font></TD>
+    <TD bgcolor="#D5E8D4" ALIGN="LEFT" BALIGN="LEFT"><font color="#1E5631"><b>1 MiB</b></font></TD>
+    <TD bgcolor="#D5E8D4" ALIGN="LEFT" BALIGN="LEFT"><font color="#1E5631"><b>qspi_dtb_addr<BR/>0xC0500000</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>0x00300000</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>u-boot.bin</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>2 MiB</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>FSBL nạp</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>0x00100000</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>fw_jump.bin, OpenSBI</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>2 MiB</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>FSBL nạp</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>0x00000000</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>riscv-fsbl.bin</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>1 MiB</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>BootROM đọc</b></font></TD>
+  </TR>
+</TABLE>>];
+
+  nor [label=<
+<TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" CELLPADDING="5" color="#000000">
+  <TR><TD COLSPAN="3" bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>External SPI NOR, bus 1 CS 0: Environment của baseline</b></font></TD></TR>
+  <TR>
+    <TD bgcolor="#DAE8FC" WIDTH="78"><font color="#1F4E79"><b>Offset</b></font></TD>
+    <TD bgcolor="#DAE8FC" WIDTH="150"><font color="#1F4E79"><b>Vùng</b></font></TD>
+    <TD bgcolor="#DAE8FC" WIDTH="212"><font color="#1F4E79"><b>Cấu hình defconfig</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>0x00780000</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>Environment redundant</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>CONFIG_ENV_OFFSET_REDUND</b></font></TD>
+  </TR>
+  <TR>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>0x00700000</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>Environment primary</b></font></TD>
+    <TD bgcolor="#DAE8FC" ALIGN="LEFT" BALIGN="LEFT"><font color="#1F4E79"><b>CONFIG_ENV_OFFSET</b></font></TD>
+  </TR>
+  <TR>
+    <TD COLSPAN="3" bgcolor="#FFF2CC" ALIGN="LEFT" BALIGN="LEFT"><font color="#7F6000"><b>mỗi bản 128 KiB (ENV_SIZE 0x20000), sector xoá 64 KiB; vùng còn lại chưa có layout được duyệt</b></font></TD>
+  </TR>
+</TABLE>>];
+
+  ps -> nor;
+}

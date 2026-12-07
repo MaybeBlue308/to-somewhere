@@ -1,0 +1,154 @@
+# Project terms, merged over the skill base glossary. Keep the English term, define it
+# in Vietnamese, list Vietnamese renderings to avoid. Example:
+# - term: BIB
+#   definition_vi: "Boot Info Block: khối tham số host ghi cho FW lúc khởi động."
+#   definition_en: "Boot Info Block."
+- term: U-Boot
+  definition_vi: "Bootloader chạy sau firmware nền tảng, chuẩn bị thiết bị và artifact trước khi bàn giao cho hệ điều hành."
+  definition_en: "Bootloader that prepares devices and artifacts before handing control to an operating system."
+- term: OpenSBI
+  definition_vi: "Firmware RISC-V chạy ở M-mode, bàn giao U-Boot ở S-mode và cung cấp SBI runtime service."
+  definition_en: "RISC-V M-mode firmware that launches U-Boot in S-mode and provides SBI runtime services."
+- term: SBI
+  definition_vi: "Supervisor Binary Interface: giao diện chuẩn giữa phần mềm S-mode và firmware M-mode trên RISC-V."
+  definition_en: "Supervisor Binary Interface."
+- term: FIT
+  definition_vi: "Flattened Image Tree: container mô tả và đóng gói kernel, DTB, initramfs, hash và signature."
+  definition_en: "Flattened Image Tree image format."
+- term: FDT
+  aliases: [DTB, control DTB, Device Tree]
+  definition_vi: "Flattened Device Tree: dữ liệu mô tả phần cứng và tham số bàn giao cho Linux."
+  definition_en: "Flattened Device Tree."
+- term: QSPI
+  definition_vi: "Quad Serial Peripheral Interface, dùng để truy cập SPI NOR theo bốn đường dữ liệu khi controller hỗ trợ."
+  definition_en: "Quad Serial Peripheral Interface."
+- term: eMMC
+  definition_vi: "Embedded MultiMediaCard: thiết bị lưu trữ block tích hợp trên board."
+  definition_en: "Embedded MultiMediaCard."
+- term: TFTP
+  definition_vi: "Trivial File Transfer Protocol, dùng để tải artifact trong môi trường bring-up."
+  definition_en: "Trivial File Transfer Protocol."
+- term: DHCP
+  definition_vi: "Dynamic Host Configuration Protocol, dùng để cấp cấu hình mạng cho U-Boot."
+  definition_en: "Dynamic Host Configuration Protocol."
+- term: Environment
+  definition_vi: "Tập biến cấu hình runtime của U-Boot; có thể dùng built-in defaults hoặc lưu bền vững trên media."
+  definition_en: "U-Boot runtime configuration variables."
+- term: initramfs
+  definition_vi: "Filesystem ban đầu được Linux dùng trong RAM trước khi chuyển sang root filesystem chính."
+  definition_en: "Initial RAM filesystem used by Linux."
+- term: bootloader
+  definition_vi: "Phần mềm khởi động chuẩn bị nền tảng và nạp stage tiếp theo."
+  definition_en: "Software that prepares a platform and loads the next boot stage."
+- term: bootflow
+  definition_vi: "Chuỗi stage và quyết định từ reset đến khi hệ điều hành nhận quyền điều khiển."
+  definition_en: "Sequence of stages and decisions from reset to operating-system handoff."
+- term: bring-up
+  definition_vi: "Giai đoạn tích hợp và kiểm tra ban đầu trên nền tảng mục tiêu."
+  definition_en: "Initial integration and validation on a target platform."
+- term: fail-closed
+  definition_vi: "Chính sách không cho phép boot khi kết quả kiểm tra thiếu, lỗi, timeout hoặc không khớp."
+  definition_en: "Policy that blocks boot when verification is missing, failed, timed out or mismatched."
+- term: CSU
+  definition_vi: "Tên cũ của khối Root of Trust trong bộ tài liệu U-Boot; Boot Service RoT cung cấp lệnh xác thực image qua mailbox."
+  definition_en: "Legacy name for the Root of Trust block in the U-Boot documentation."
+- term: RoT
+  definition_vi: "Root of Trust: thành phần xác thực image theo boot profile và trả kết quả qua Boot Service mailbox."
+  definition_en: "Root of Trust providing image verification and boot-state services."
+- term: PMP
+  definition_vi: "Physical Memory Protection: quyền truy cập vùng nhớ vật lý cho U-Boot ở S-mode do firmware nền tảng cấu hình."
+  definition_en: "RISC-V Physical Memory Protection."
+- term: FIT_META
+  definition_vi: "Loại image bundle trong boot profile RoT; khác với FIT container do lệnh bootm của U-Boot xử lý."
+  definition_en: "RoT boot-profile bundle image type, distinct from a U-Boot FIT container."
+- term: SPL
+  definition_vi: "Secondary Program Loader: stage tùy chọn trong boot profile RoT."
+  definition_en: "Secondary Program Loader."
+- term: RSP_READY
+  definition_vi: "Bit STATUS báo response mailbox đã sẵn sàng; là điều kiện hoàn tất giao dịch."
+  definition_en: "Mailbox response-ready status bit."
+- term: RSP_ACK
+  definition_vi: "Bit CTRL xác nhận đã đọc response và trả kênh về trạng thái rảnh."
+  definition_en: "Mailbox response acknowledgement control bit."
+- term: RSP_LEN
+  definition_vi: "Trường STATUS chứa độ dài response tính bằng byte."
+  definition_en: "Mailbox response length in bytes."
+- term: ERR_CAT
+  definition_vi: "Trường STATUS phân loại lỗi Boot Service RoT."
+  definition_en: "RoT Boot Service error category."
+- term: WR_REJECT
+  definition_vi: "Bit STATUS cho biết ghi vào thanh ghi request khi kênh bận đã bị từ chối."
+  definition_en: "Mailbox rejected-request-write status bit."
+- term: OPCODE
+  definition_vi: "Mã lệnh Boot Service nằm trong các bit thấp của CMD."
+  definition_en: "Boot Service command code."
+- term: PARAM
+  definition_vi: "Thanh ghi tham số của một lệnh Boot Service."
+  definition_en: "Boot Service command parameter register."
+- term: CTRL
+  definition_vi: "Thanh ghi điều khiển mailbox chứa ABORT và RSP_ACK."
+  definition_en: "Mailbox control register."
+- term: RDATA
+  definition_vi: "Thanh ghi FIFO để đọc response của mailbox."
+  definition_en: "Mailbox response FIFO register."
+- term: ABORT
+  definition_vi: "Yêu cầu hủy giao dịch mailbox đang xử lý."
+  definition_en: "Mailbox transaction abort request."
+- term: W1S
+  definition_vi: "Write One to Set: ghi bit 1 để kích hoạt thao tác."
+  definition_en: "Write One to Set register semantics."
+- term: KERNEL
+  definition_vi: "Mã image_type của Linux Kernel trong boot profile RoT."
+  definition_en: "RoT boot-profile image type for the Linux kernel."
+- term: M-mode
+  definition_vi: "Machine mode, privilege mode cao nhất trong RISC-V."
+  definition_en: "RISC-V machine privilege mode."
+- term: S-mode
+  definition_vi: "Supervisor mode, privilege mode dùng cho U-Boot và Linux trong baseline này."
+  definition_en: "RISC-V supervisor privilege mode."
+- term: UART
+  definition_vi: "Universal Asynchronous Receiver-Transmitter, giao diện serial dùng làm console."
+  definition_en: "Universal Asynchronous Receiver-Transmitter."
+- term: CRC
+  aliases: [CRC32]
+  definition_vi: "Cyclic Redundancy Check, mã phát hiện dữ liệu bị thay đổi ngoài ý muốn."
+  definition_en: "Cyclic Redundancy Check."
+- term: RSA
+  definition_vi: "Thuật toán chữ ký khóa công khai được U-Boot FIT signature hỗ trợ trong baseline."
+  definition_en: "Public-key signature algorithm used by U-Boot FIT verification."
+- term: SOVRA
+  definition_vi: "Product code của dự án SoC mục tiêu."
+  definition_en: "Target SoC project product code."
+- term: RAM
+  definition_vi: "Random Access Memory, vùng nhớ làm việc của phần mềm khi hệ thống đang chạy."
+  definition_en: "Random Access Memory."
+- term: CLINT
+  definition_vi: "Core Local Interruptor, khối timer và software interrupt của RISC-V."
+  definition_en: "RISC-V core-local interrupt controller."
+- term: PLIC
+  definition_vi: "Platform-Level Interrupt Controller của RISC-V."
+  definition_en: "RISC-V platform-level interrupt controller."
+- term: DT
+  definition_vi: "Device Tree, dữ liệu mô tả phần cứng cho firmware và hệ điều hành."
+  definition_en: "Device Tree."
+- term: MAC
+  definition_vi: "Media Access Control, khối điều khiển liên kết dữ liệu Ethernet."
+  definition_en: "Ethernet Media Access Control."
+- term: PHY
+  definition_vi: "Physical layer device, phần cứng giao tiếp tín hiệu Ethernet với đường truyền."
+  definition_en: "Physical-layer device."
+- term: FSBL
+  definition_vi: "First Stage Boot Loader, stage đầu tiên được BootROM nạp từ boot media."
+  definition_en: "First Stage Boot Loader."
+- term: SPI
+  definition_vi: "Serial Peripheral Interface, bus serial đồng bộ cho controller và thiết bị ngoại vi."
+  definition_en: "Serial Peripheral Interface."
+- term: NOR
+  definition_vi: "Loại flash cho phép đọc ngẫu nhiên và erase theo sector."
+  definition_en: "Random-access flash memory technology."
+- term: MMC
+  definition_vi: "MultiMediaCard, giao diện thiết bị lưu trữ block dùng cho eMMC và thẻ nhớ."
+  definition_en: "MultiMediaCard interface."
+- term: PS
+  definition_vi: "Processing System, miền xử lý cung cấp QSPI và các peripheral nền tảng."
+  definition_en: "Processing System."

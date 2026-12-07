@@ -1,0 +1,39 @@
+digraph Architecture {
+  // Sơ đồ khối đường boot raw QSPI của baseline. Cột giữa: trục điều khiển; cột trái: lưu trữ và Environment; cột phải: lỗi và console.
+  graph [rankdir=TB, splines=ortho, nodesep=0.4, ranksep=0.42, pad=0.2, newrank=true, bgcolor=white];
+  node [shape=box, style="rounded,filled", color="#000000", fillcolor="#DAE8FC", fontcolor="#1F4E79", penwidth=1.3, margin="0.14,0.09", width=1.9];
+  edge [color="#000000", penwidth=1.3, arrowsize=0.75, fontcolor="#000000"];
+
+  sbi     [label="OpenSBI\na0 hart ID, a1 FDT", fillcolor="#DAE8FC", color="#000000", fontcolor="#1F4E79", fontname="Arial Bold"];
+  entry   [label="Entry và board init\nconsole, driver", fontname="Arial Bold"];
+  nor     [label="External SPI NOR\nbus 1 CS 0", fillcolor="#DAE8FC", color="#000000", fontcolor="#1F4E79", fontname="Arial Bold"];
+  env     [label="Environment\nbiến runtime, bản lưu", fillcolor="#DAE8FC", color="#000000", fontcolor="#1F4E79", fontname="Arial Bold"];
+  policy  [label="Boot policy\nbootmenu, bootcmd", fontname="Arial Bold"];
+  ps      [label="PS QSPI\nDTB, Image, initramfs", fillcolor="#DAE8FC", color="#000000", fontcolor="#1F4E79", fontname="Arial Bold"];
+  loader  [label="QSPI loader\ncheck, cp.b", fontname="Arial Bold"];
+  errh    [label="Error handler\nboot_errmsg, boot_fail", fillcolor="#FFE6CC", color="#000000", fontcolor="#A04000", fontname="Arial Bold"];
+  handoff [label="Linux handoff\nbooti", fontname="Arial Bold"];
+  uart    [label="UART console\nlog, lệnh, lỗi", fontname="Arial Bold"];
+  linux   [label="Linux\nnhận hart ID và FDT", fillcolor="#D5E8D4", color="#000000", fontcolor="#1E5631", fontname="Arial Bold"];
+
+  sbi -> entry -> policy;
+  policy -> loader [xlabel="run boot_qspi"];
+  loader -> handoff -> linux;
+
+  nor -> env [dir=both, color="#000000", weight=5];
+  env -> policy [color="#000000"];
+  ps -> loader [color="#000000"];
+
+  loader -> errh [color="#000000"];
+  handoff -> errh [color="#000000", constraint=false];
+  errh -> uart [color="#000000"];
+
+  { rank=same; nor; entry; }
+  { rank=same; env; policy; }
+  { rank=same; ps; loader; errh; }
+  { rank=same; handoff; uart; }
+  nor -> entry [style=invis, weight=30];
+  env -> policy [style=invis, weight=30];
+  ps -> loader -> errh [style=invis, weight=30];
+  handoff -> uart [style=invis, weight=30];
+}
