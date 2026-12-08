@@ -1,0 +1,1436 @@
+From 6688f9538d740a24120eb16c2f07ed8fb9ee1834 Mon Sep 17 00:00:00 2001
+From: Phomai <phomai@es>
+Date: Tue, 1 Dec 2026 14:53:20 +0700
+Subject: [PATCH] riscv: kv260: add RoT boot service over mbx_mini and
+ viettel_secure
+
+Let U-Boot on the KV260 app Rocket ask the RoT (firmware on the CSU
+Rocket) to verify images over the mbx_mini mailbox, layered like the
+Xilinx ZynqMP secure path (zynqmp-ipi -> firmware-zynqmp -> "zynqmp
+secure"):
+
+- drivers/mailbox/viettel_mbx_mini.c (UCLASS_MAILBOX, "viettel,mbx-mini"):
+  application side of mbx_mini, channel ch at ch * 0x1000 with the RoT
+  mailbox_app.h layout (CMD, PARAM, ADDR1/2, CTRL, STATUS, WDATA, RDATA).
+  STATUS and the CTRL effects come from the RoT's software engine with
+  some latency, so send waits for an idle channel, writes CMD last and
+  waits for the engine to take it; recv reads at most RSP_LEN words,
+  RSP_ACKs and waits for idle again. Exports viettel_mbx_abort() and
+  viettel_mbx_regs(). 32-bit accesses only, polled.
+- drivers/firmware/firmware-viettel-rot.c (UCLASS_FIRMWARE,
+  "viettel,rot-boot-service"): VERIFY_IMAGE, GET_BOOT_STATE,
+  REPORT_STAGE_COMPLETE, GET_VERSION on the "boot" channel. Sends
+  REPORT_STAGE_COMPLETE(viettel,report-step) first, keeps the deadline,
+  aborts on timeout or Ctrl-C and never replays, fails closed on any
+  ERR_CAT/ERROR/INFO/WR_REJECT, and writes the data cache back (reads
+  clean text, flush_dcache_range() is empty here) before VERIFY_IMAGE.
+- cmd/viettel_secure.c: "viettel_secure <src> <len> [hdr]" checks that the
+  RoT manifest names src and len, then VERIFY_IMAGE; sub-commands hdr,
+  version, state, report, info, regs. Sets viettel_* env variables.
+- include/viettel_rot.h: registers, opcodes, ERR_CAT/INFO, manifest v1.
+- rocket-kv260-dual.dts: mailbox@90000000 and /firmware/rot-boot-service
+  nodes (verify timeout 600 s); timebase-frequency 100000, the CLINT
+  ticks at 100 MHz / 1000, not 1 MHz.
+- qemu-riscv.h env: rot_verify_fit, boot_fit_secure, load_fit_qspi,
+  boot_qspi_secure (FIT copied from QSPI, RoT header at fit_addr_r - 0x80,
+  bootm only after the RoT accepts); boot_qspi is kept.
+- kv260_dualrocket_defconfig: DM_MAILBOX, VIETTEL_MBX_MINI,
+  VIETTEL_ROT_FIRMWARE, CMD_VIETTEL_SECURE; bootcmd boot_qspi_secure.
+
+Tested: host co-simulation with the real RoT firmware 32/32; RTL
+co-simulation of both Rockets and mbx_mini; on the KV260 board, secure
+boot from QSPI (RoT verifies the 38 MB FIT in 186 s, then Linux), and a
+negative test: one FIT byte flipped -> SIGNATURE refused, header field
+changed -> MANIFEST refused, no boot, RoT boot state unchanged.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ arch/riscv/dts/rocket-kv260-dual.dts    |  27 +-
+ cmd/Kconfig                             |   8 +
+ cmd/Makefile                            |   1 +
+ cmd/viettel_secure.c                    | 285 +++++++++++++++++++
+ configs/kv260_dualrocket_defconfig      |   6 +-
+ drivers/firmware/Kconfig                |  11 +
+ drivers/firmware/Makefile               |   1 +
+ drivers/firmware/firmware-viettel-rot.c | 360 ++++++++++++++++++++++++
+ drivers/mailbox/Kconfig                 |  10 +
+ drivers/mailbox/Makefile                |   1 +
+ drivers/mailbox/viettel_mbx_mini.c      | 307 ++++++++++++++++++++
+ include/configs/qemu-riscv.h            |  23 +-
+ include/viettel_rot.h                   | 200 +++++++++++++
+ 13 files changed, 1237 insertions(+), 3 deletions(-)
+ create mode 100644 cmd/viettel_secure.c
+ create mode 100644 drivers/firmware/firmware-viettel-rot.c
+ create mode 100644 drivers/mailbox/viettel_mbx_mini.c
+ create mode 100644 include/viettel_rot.h
+
+diff --git a/arch/riscv/dts/rocket-kv260-dual.dts b/arch/riscv/dts/rocket-kv260-dual.dts
+index 0373993d00a..e9490bc3ba6 100644
+--- a/arch/riscv/dts/rocket-kv260-dual.dts
++++ b/arch/riscv/dts/rocket-kv260-dual.dts
+@@ -30,7 +30,7 @@
+ 	cpus {
+ 		#address-cells = <1>;
+ 		#size-cells = <0>;
+-		timebase-frequency = <1000000>;
++		timebase-frequency = <100000>;	/* CLINT tick = 100 MHz / 1000 (DigitalTop int_rtc_tick) */
+ 		cpu0: cpu@0 {
+ 			device_type = "cpu";
+ 			compatible = "sifive,rocket0", "riscv";
+@@ -81,6 +81,31 @@
+ 		riscv,ndev = <3>;
+ 	};
+ 
++	/*
++	 * mbx_mini mailbox to the CSU Rocket, which runs the RoT firmware
++	 * (rot_working/rot_fw, kv260_svc). Application side: 9 channels of
++	 * 4 KiB at 0x9000_0000 (bitstream kv260_dualrocket_vivado_mailbox_dev).
++	 */
++	rot_mbx: mailbox@90000000 {
++		compatible = "viettel,mbx-mini";
++		reg = <0x0 0x90000000 0x0 0x10000>;
++		#mbox-cells = <1>;
++		viettel,num-channels = <9>;
++		viettel,idle-timeout-ms = <1000>;	/* RoT engine pick-up time */
++	};
++
++	firmware {
++		rot: rot-boot-service {
++			compatible = "viettel,rot-boot-service";
++			mboxes = <&rot_mbx 0>;		/* ROT_MAILBOX_BOOT */
++			mbox-names = "boot";
++			viettel,report-step = <2>;	/* U-Boot = stage of step 2 */
++			viettel,cmd-timeout-ms = <1000>;
++			viettel,verify-timeout-ms = <600000>;
++			viettel,dcache-evict-size = <0x2000>;
++		};
++	};
++
+ 	uart1: serial@ff010000 {
+ 		compatible = "cdns,uart-r1p12", "xlnx,xuartps";
+ 		reg = <0x0 0xff010000 0x0 0x1000>;
+diff --git a/cmd/Kconfig b/cmd/Kconfig
+index df6d71c103f..3b31cc36774 100644
+--- a/cmd/Kconfig
++++ b/cmd/Kconfig
+@@ -1520,6 +1520,14 @@ config CMD_SF_TEST
+ 	  equal the SPI bus speed for a single-bit-wide SPI bus, assuming
+ 	  everything is working properly.
+ 
++config CMD_VIETTEL_SECURE
++	bool "viettel_secure - RoT secure image verification"
++	depends on VIETTEL_ROT_FIRMWARE
++	help
++	  "viettel_secure <srcaddr> <len> [hdr_addr]" asks the RoT to verify
++	  an image (VERIFY_IMAGE), like "zynqmp secure". Also version, state,
++	  report, hdr, info and regs sub-commands for bring-up.
++
+ config CMD_SPI
+ 	bool "sspi - Command to access spi device"
+ 	depends on SPI
+diff --git a/cmd/Makefile b/cmd/Makefile
+index 9a6790cc170..b24a7732402 100644
+--- a/cmd/Makefile
++++ b/cmd/Makefile
+@@ -165,6 +165,7 @@ obj-$(CONFIG_CMD_SEAMA) += seama.o
+ obj-$(CONFIG_CMD_SETEXPR) += setexpr.o
+ obj-$(CONFIG_CMD_SETEXPR_FMT) += printf.o
+ obj-$(CONFIG_CMD_SPI) += spi.o
++obj-$(CONFIG_CMD_VIETTEL_SECURE) += viettel_secure.o
+ obj-$(CONFIG_CMD_STRINGS) += strings.o
+ obj-$(CONFIG_CMD_SMC) += smccc.o
+ obj-$(CONFIG_CMD_SYSBOOT) += sysboot.o
+diff --git a/cmd/viettel_secure.c b/cmd/viettel_secure.c
+new file mode 100644
+index 00000000000..6040960896f
+--- /dev/null
++++ b/cmd/viettel_secure.c
+@@ -0,0 +1,285 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * "viettel_secure": ask the RoT (over the mbx_mini mailbox) to verify an
++ * image, as "zynqmp secure src len [key_addr]" asks the PMU firmware.
++ *
++ *   viettel_secure <srcaddr> <len> [hdr_addr]
++ *	VERIFY_IMAGE of the $len-byte image at $srcaddr.  The RoT header
++ *	(manifest + [key] + signature) is at hdr_addr, by default right
++ *	below srcaddr (0x80 bytes, or 0xa0 with an attached key).  The
++ *	manifest must name srcaddr and len, so the RoT checks the very bytes
++ *	the caller is going to use.  Sets viettel_verified_img_addr on success.
++ *
++ * Every request sets viettel_err_cat, viettel_info and viettel_ms.
++ */
++
++#include <common.h>
++#include <command.h>
++#include <env.h>
++#include <mapmem.h>
++#include <vsprintf.h>
++#include <viettel_rot.h>
++
++static const char *const state_names[] = {
++	[VT_ROT_BOOT_ST_INIT]		= "INIT",
++	[VT_ROT_BOOT_ST_ROT_FW_OK]	= "ROT_FW_OK",
++	[VT_ROT_BOOT_ST_BMU_OK]		= "BMU_OK",
++};
++
++static void put_state(u32 st)
++{
++	if (st < ARRAY_SIZE(state_names) && state_names[st])
++		printf("%s", state_names[st]);
++	else if (st >= VT_ROT_BOOT_ST_STEP(1) && st < VT_ROT_BOOT_ST_STEP(16))
++		printf("STEP_%u_OK", st - VT_ROT_BOOT_ST_STEP(0));
++	else if (st == VT_ROT_BOOT_ST_OS_RUNNING)
++		printf("OS_RUNNING");
++	else
++		printf("0x%02x", st);
++}
++
++/* Print the outcome, set the env, return the command status. */
++static int result(const char *what, int ret, const struct viettel_rot_rsp *rsp)
++{
++	env_set_ulong("viettel_err_cat", rsp->err_cat);
++	env_set_ulong("viettel_info", rsp->info);
++	env_set_ulong("viettel_ms", rsp->ms);
++	if (!ret) {
++		printf("RoT: %s OK (%lu ms)\n", what, rsp->ms);
++		return CMD_RET_SUCCESS;
++	}
++	if (ret > 0)
++		printf("RoT: %s refused: %s, info %s (%u), STATUS 0x%08x, %lu ms\n",
++		       what, viettel_rot_cat_name(rsp->err_cat),
++		       viettel_rot_info_name(rsp->info), rsp->info, rsp->status,
++		       rsp->ms);
++	else
++		printf("RoT: %s failed: %d%s\n", what, ret,
++		       ret == -ETIMEDOUT ? " (no answer: RoT firmware running?)" :
++		       ret == -ENODEV ? " (no viettel,rot-boot-service device)" : "");
++	return CMD_RET_FAILURE;
++}
++
++static const struct viettel_rot_manifest *map_hdr(ulong addr)
++{
++	return map_sysmem(addr, sizeof(struct viettel_rot_manifest));
++}
++
++/* Header right below srcaddr whose manifest names srcaddr; 0 if none. */
++static ulong find_hdr(ulong src)
++{
++	static const ulong regions[] = {
++		VT_ROT_MF_HEADER_LEN + VT_ROT_MF_SIG_ED25519_LEN,	/* 0x80 */
++		VT_ROT_MF_HEADER_LEN + 32 + VT_ROT_MF_SIG_ED25519_LEN,	/* 0xa0 */
++	};
++	const struct viettel_rot_manifest *mf;
++	unsigned int i;
++
++	for (i = 0; i < ARRAY_SIZE(regions); i++) {
++		if (src < regions[i])
++			continue;
++		mf = map_hdr(src - regions[i]);
++		if (viettel_rot_manifest_region_len(mf) == regions[i] &&
++		    le64_to_cpu(mf->load_address) == src)
++			return src - regions[i];
++	}
++	return 0;
++}
++
++static void show_hdr(ulong addr, const struct viettel_rot_manifest *mf)
++{
++	printf("RoT header @ 0x%08lx: magic 0x%08x v%u, image_type 0x%02x, platform 0x%04x\n",
++	       addr, le32_to_cpu(mf->magic), le16_to_cpu(mf->manifest_version),
++	       le32_to_cpu(mf->image_type), le32_to_cpu(mf->platform_id));
++	printf("  load 0x%08llx entry 0x%08llx size 0x%x, monotonic %u\n",
++	       (unsigned long long)le64_to_cpu(mf->load_address),
++	       (unsigned long long)le64_to_cpu(mf->entry_address),
++	       le32_to_cpu(mf->image_size), le32_to_cpu(mf->monotonic_version));
++	printf("  sig 0x%03x key slot %u%s, region 0x%lx\n",
++	       le16_to_cpu(mf->signature_algorithm), le16_to_cpu(mf->key_slot),
++	       mf->attach_public_key ? " (key attached)" : "",
++	       viettel_rot_manifest_region_len(mf));
++}
++
++static int do_verify(int argc, char *const argv[])
++{
++	const struct viettel_rot_manifest *mf;
++	struct viettel_rot_rsp rsp;
++	ulong src, len, hdr;
++	int ret;
++
++	src = hextoul(argv[1], NULL);
++	len = hextoul(argv[2], NULL);
++	hdr = argc > 3 ? hextoul(argv[3], NULL) : find_hdr(src);
++	if (!hdr) {
++		printf("No RoT header for 0x%lx below it; give hdr_addr\n", src);
++		return CMD_RET_FAILURE;
++	}
++	if (hdr & 7) {
++		printf("hdr_addr 0x%lx not 8-byte aligned\n", hdr);
++		return CMD_RET_FAILURE;
++	}
++	mf = map_hdr(hdr);
++	if (!viettel_rot_manifest_region_len(mf)) {
++		printf("No v1 Ed25519 RoT header at 0x%lx\n", hdr);
++		return CMD_RET_FAILURE;
++	}
++	if (le64_to_cpu(mf->load_address) != src || le32_to_cpu(mf->image_size) != len) {
++		printf("RoT header names 0x%llx + 0x%x, not 0x%lx + 0x%lx\n",
++		       (unsigned long long)le64_to_cpu(mf->load_address),
++		       le32_to_cpu(mf->image_size), src, len);
++		return CMD_RET_FAILURE;
++	}
++
++	env_set("viettel_verified_img_addr", NULL);
++	printf("RoT: VERIFY_IMAGE 0x%lx + 0x%lx, header @ 0x%lx\n", src, len, hdr);
++	ret = viettel_rot_verify_image(NULL, hdr, VT_ROT_CORE_ID_NONE, false, 0, &rsp);
++	if (!ret) {
++		printf("Verified image at 0x%lx\n", src);
++		env_set_hex("viettel_verified_img_addr", src);
++	}
++	return result("VERIFY_IMAGE", ret, &rsp);
++}
++
++static int do_hdr(int argc, char *const argv[])
++{
++	const struct viettel_rot_manifest *mf;
++	ulong addr, region;
++
++	if (argc < 3)
++		return CMD_RET_USAGE;
++	addr = hextoul(argv[2], NULL);
++	mf = map_hdr(addr);
++	region = viettel_rot_manifest_region_len(mf);
++	if (!region) {
++		printf("No v1 Ed25519 RoT header at 0x%lx\n", addr);
++		return CMD_RET_FAILURE;
++	}
++	show_hdr(addr, mf);
++	env_set_hex("viettel_hdr_len", region);
++	env_set_hex("viettel_load", le64_to_cpu(mf->load_address));
++	env_set_hex("viettel_size", le32_to_cpu(mf->image_size));
++	return CMD_RET_SUCCESS;
++}
++
++static int do_version(void)
++{
++	struct viettel_rot_rsp rsp;
++	int ret = viettel_rot_get_version(NULL, &rsp);
++
++	if (!ret && rsp.nwords >= 5)
++		printf("RoT firmware 0x%08x, protocol %u, caps 0x%08x%08x\n",
++		       rsp.word[1], rsp.word[2], rsp.word[4], rsp.word[3]);
++	return result("GET_VERSION", ret, &rsp);
++}
++
++static int do_state(void)
++{
++	struct viettel_rot_rsp rsp;
++	int ret = viettel_rot_get_boot_state(NULL, &rsp);
++
++	if (!ret && rsp.nwords >= 5) {
++		printf("RoT boot state ");
++		put_state(rsp.word[1]);
++		printf(", profile 0x%x, next step %u, lifecycle 0x%x\n",
++		       rsp.word[2], rsp.word[3], rsp.word[4]);
++	}
++	return result("GET_BOOT_STATE", ret, &rsp);
++}
++
++static int do_report(int argc, char *const argv[])
++{
++	struct viettel_rot_rsp rsp;
++	ulong step;
++
++	if (argc < 3)
++		return CMD_RET_USAGE;
++	step = dectoul(argv[2], NULL);
++	return result("REPORT_STAGE_COMPLETE",
++		      viettel_rot_report_stage(NULL, step, &rsp), &rsp);
++}
++
++static int do_info(void)
++{
++	struct viettel_rot_info in;
++
++	if (viettel_rot_get_info(NULL, &in)) {
++		printf("No viettel,rot-boot-service device\n");
++		return CMD_RET_FAILURE;
++	}
++	printf("RoT boot service over %s channel %lu\n", in.mbox_dev, in.channel);
++	printf("  auto REPORT step %u (%s), timeouts cmd %lu ms verify %lu ms\n",
++	       in.report_step, in.reported ? "sent" : "not sent",
++	       in.cmd_timeout_ms, in.verify_timeout_ms);
++	printf("  requests %u refused %u timeouts %u errors %u\n",
++	       in.requests, in.refused, in.timeouts, in.errors);
++	return CMD_RET_SUCCESS;
++}
++
++static int do_regs(void)
++{
++	static const char *const names[] = {
++		"CMD", "PARAM", "ADDR1_LO", "ADDR1_HI", "ADDR2_LO", "ADDR2_HI",
++		"CTRL", "STATUS",
++	};
++	u32 r[8];
++	int i;
++
++	if (viettel_rot_mbox_regs(NULL, r)) {
++		printf("No viettel,rot-boot-service device\n");
++		return CMD_RET_FAILURE;
++	}
++	for (i = 0; i < 8; i++)
++		printf("  %-8s 0x%08x\n", names[i], r[i]);
++	printf("  STATUS: %s%s%s%s%s ERR_CAT %s RSP_LEN %u\n",
++	       r[7] & VT_MBX_ST_BUSY ? "BUSY " : "",
++	       r[7] & VT_MBX_ST_RSP_READY ? "RSP_READY " : "",
++	       r[7] & VT_MBX_ST_ERROR ? "ERROR " : "",
++	       r[7] & VT_MBX_ST_ABORT_PEND ? "ABORT_PEND " : "",
++	       r[7] & VT_MBX_ST_WR_REJECT ? "WR_REJECT " : "",
++	       viettel_rot_cat_name(VT_MBX_ST_ERR_CAT(r[7])), VT_MBX_ST_RSP_LEN(r[7]));
++	return CMD_RET_SUCCESS;
++}
++
++static int do_viettel_secure(struct cmd_tbl *cmdtp, int flag, int argc,
++			     char *const argv[])
++{
++	const char *sub;
++
++	if (argc < 2)
++		return CMD_RET_USAGE;
++	sub = argv[1];
++	if (!strcmp(sub, "version"))
++		return do_version();
++	if (!strcmp(sub, "state"))
++		return do_state();
++	if (!strcmp(sub, "report"))
++		return do_report(argc, argv);
++	if (!strcmp(sub, "hdr"))
++		return do_hdr(argc, argv);
++	if (!strcmp(sub, "info"))
++		return do_info();
++	if (!strcmp(sub, "regs"))
++		return do_regs();
++	if (argc < 3)
++		return CMD_RET_USAGE;
++	return do_verify(argc, argv);
++}
++
++U_BOOT_LONGHELP(viettel_secure,
++	"<srcaddr> <len> [hdr_addr] - RoT verifies the $len-byte image at $srcaddr\n"
++	"        (VERIFY_IMAGE). The RoT header is at hdr_addr, default right\n"
++	"        below srcaddr; it must name srcaddr and len.\n"
++	"        Sets viettel_verified_img_addr on success.\n"
++	"viettel_secure hdr <hdr_addr> - decode a RoT header; sets viettel_hdr_len,\n"
++	"        viettel_load, viettel_size\n"
++	"viettel_secure version - GET_VERSION\n"
++	"viettel_secure state - GET_BOOT_STATE\n"
++	"viettel_secure report <step> - REPORT_STAGE_COMPLETE\n"
++	"viettel_secure info - driver settings and counters\n"
++	"viettel_secure regs - mailbox channel registers CMD..STATUS\n"
++	"Every request sets viettel_err_cat, viettel_info, viettel_ms.");
++
++U_BOOT_CMD(viettel_secure, 4, 0, do_viettel_secure,
++	   "RoT secure image verification (mbx_mini mailbox)",
++	   viettel_secure_help_text);
+diff --git a/configs/kv260_dualrocket_defconfig b/configs/kv260_dualrocket_defconfig
+index 15af012839e..c95b0ab835c 100644
+--- a/configs/kv260_dualrocket_defconfig
++++ b/configs/kv260_dualrocket_defconfig
+@@ -39,7 +39,7 @@ CONFIG_CMD_SETEXPR=y
+ CONFIG_CMD_SPI=y
+ CONFIG_CMD_BOOTI=y
+ CONFIG_USE_BOOTCOMMAND=y
+-CONFIG_BOOTCOMMAND="run boot_qspi"
++CONFIG_BOOTCOMMAND="run boot_qspi_secure"
+ CONFIG_BOOTDELAY=3
+ # CONFIG_VIRTIO_MMIO is not set
+ # CONFIG_VIRTIO_PCI is not set
+@@ -57,3 +57,7 @@ CONFIG_SPI_FLASH_WINBOND=y
+ # CONFIG_CFI_FLASH is not set
+ # CONFIG_ENV_IS_IN_SPI_FLASH is not set
+ # CONFIG_EFI_LOADER is not set
++CONFIG_DM_MAILBOX=y
++CONFIG_VIETTEL_MBX_MINI=y
++CONFIG_VIETTEL_ROT_FIRMWARE=y
++CONFIG_CMD_VIETTEL_SECURE=y
+diff --git a/drivers/firmware/Kconfig b/drivers/firmware/Kconfig
+index 8789b1ea141..2abeddcee68 100644
+--- a/drivers/firmware/Kconfig
++++ b/drivers/firmware/Kconfig
+@@ -37,6 +37,17 @@ config ZYNQMP_FIRMWARE
+ 	  Say yes to enable ZynqMP firmware interface driver.
+ 	  If in doubt, say N.
+ 
++config VIETTEL_ROT_FIRMWARE
++	bool "Viettel RoT boot service client"
++	depends on VIETTEL_MBX_MINI
++	select FIRMWARE
++	help
++	  Client of the RoT boot service (HDSD_RoT_BootService):
++	  VERIFY_IMAGE, GET_BOOT_STATE, REPORT_STAGE_COMPLETE, GET_VERSION,
++	  over the "boot" channel of a viettel,mbx-mini mailbox. Sends
++	  REPORT_STAGE_COMPLETE(viettel,report-step) before the first
++	  request and writes the data cache back before VERIFY_IMAGE.
++
+ config ARM_SMCCC_FEATURES
+ 	bool "Arm SMCCC features discovery"
+ 	depends on ARM_PSCI_FW
+diff --git a/drivers/firmware/Makefile b/drivers/firmware/Makefile
+index 7ce83d72bd3..0d34992db8e 100644
+--- a/drivers/firmware/Makefile
++++ b/drivers/firmware/Makefile
+@@ -3,4 +3,5 @@ obj-$(CONFIG_$(SPL_)ARM_PSCI_FW)	+= psci.o
+ obj-$(CONFIG_TI_SCI_PROTOCOL)	+= ti_sci.o
+ obj-$(CONFIG_SANDBOX)		+= firmware-sandbox.o
+ obj-$(CONFIG_ZYNQMP_FIRMWARE)	+= firmware-zynqmp.o
++obj-$(CONFIG_VIETTEL_ROT_FIRMWARE)	+= firmware-viettel-rot.o
+ obj-$(CONFIG_SCMI_FIRMWARE)	+= scmi/
+diff --git a/drivers/firmware/firmware-viettel-rot.c b/drivers/firmware/firmware-viettel-rot.c
+new file mode 100644
+index 00000000000..1b6527f1b49
+--- /dev/null
++++ b/drivers/firmware/firmware-viettel-rot.c
+@@ -0,0 +1,360 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * Viettel RoT boot service client (driver model: "viettel-rot",
++ * UCLASS_FIRMWARE), the U-Boot counterpart of firmware-zynqmp.c.
++ *
++ * The exchange is the requester of the RoT release, HDSD_RoT_BootService
++ * §8.3/8.4 (rot/tests/requester/rot_boot_client.c submit_cmd):
++ *   1. channel free  2. PARAM/ADDR1/ADDR2  3. CMD last  4. RSP_READY,
++ *      on timeout or Ctrl-C: CTRL.ABORT  5. STATUS  6. RDATA, fail closed
++ *   7. CTRL.RSP_ACK
++ * Steps 1-3 and 5-7 are the mailbox provider's (viettel,mbx-mini); this
++ * layer keeps the deadline, sends REPORT_STAGE_COMPLETE first (HDSD 6.7),
++ * pushes the data cache out before VERIFY_IMAGE and interprets the reply.
++ *
++ * Device tree:
++ *	firmware {
++ *		rot: rot-boot-service {
++ *			compatible = "viettel,rot-boot-service";
++ *			mboxes = <&rot_mbx 0>;		// boot channel
++ *			mbox-names = "boot";
++ *			viettel,report-step = <2>;	// 0 = no automatic REPORT
++ *			viettel,cmd-timeout-ms = <1000>;
++ *			viettel,verify-timeout-ms = <600000>;
++ *			viettel,dcache-evict-size = <0x2000>;
++ *		};
++ *	};
++ */
++
++#include <common.h>
++#include <console.h>
++#include <dm.h>
++#include <errno.h>
++#include <log.h>
++#include <mailbox.h>
++#include <time.h>
++#include <asm/io.h>
++#include <dm/device_compat.h>
++#include <linux/delay.h>
++#include <viettel_rot.h>
++
++#define VT_ROT_DEF_CMD_TIMEOUT_MS	1000
++#define VT_ROT_DEF_VERIFY_TIMEOUT_MS	600000	/* 38 MB FIT: 186 s on the KV260 CSU */
++#define VT_ROT_ABORT_TIMEOUT_MS		5000
++
++struct vt_rot_priv {
++	struct mbox_chan chan;
++	u32 report_step;
++	bool reported;
++	ulong cmd_timeout_ms;
++	ulong verify_timeout_ms;
++	ulong evict_base;
++	ulong evict_size;
++	u32 requests, refused, timeouts, errors;
++};
++
++static const char *const cat_names[] = {
++	"NONE", "MANIFEST", "SIGNATURE", "ROLLBACK", "RANGE", "STATE",
++	"WORK_BOUND", "BUSY", "UNSUPPORTED", "LIFECYCLE", "REQUEST", "DENIED",
++	"INTERNAL", "CORE_START",
++};
++
++static const char *const info_names[] = {
++	"NONE", "INVALID_MANIFEST", "UNTRUSTED_KEY", "SIGNATURE_INVALID",
++	"ROLLBACK", "INVALID_ADDRESS", "INVALID_IMAGE_SIZE", "ALIGNMENT",
++	"SIZE_MISMATCH", "INVALID_STATE", "WORK_BOUND", "BUSY",
++	"UNSUPPORTED_VERSION", "UNSUPPORTED_COMMAND", "UNSUPPORTED_ALG",
++	"(15)", "LIFECYCLE", "INVALID_REQUEST", "POLICY_DENIED", "DMA_FAILURE",
++	"INTERNAL", "HASH_ERROR", "CORE_START_FAILED",
++};
++
++const char *viettel_rot_cat_name(u32 err_cat)
++{
++	return err_cat < ARRAY_SIZE(cat_names) ? cat_names[err_cat] : "?";
++}
++
++const char *viettel_rot_info_name(u32 info)
++{
++	return info < ARRAY_SIZE(info_names) ? info_names[info] : "?";
++}
++
++ulong viettel_rot_manifest_region_len(const struct viettel_rot_manifest *mf)
++{
++	ulong len = VT_ROT_MF_HEADER_LEN;
++
++	if (le16_to_cpu(mf->header_size) != VT_ROT_MF_HEADER_LEN ||
++	    le16_to_cpu(mf->signature_algorithm) != VT_ROT_MF_SIG_ED25519)
++		return 0;
++	if (mf->attach_public_key)
++		len += le16_to_cpu(mf->public_key_size);
++	return len + VT_ROT_MF_SIG_ED25519_LEN;
++}
++
++/*
++ * The app core's D$ is 4 KiB, 64 sets of 64-byte lines, direct mapped, and
++ * the CSU reads DDR without a cache and without coherency.  U-Boot's
++ * flush_dcache_range() is empty on this core, so read evict_size (>= the
++ * cache) of clean memory: every line is replaced and every dirty one
++ * written back before the RoT looks at the image.
++ */
++static void vt_rot_dcache_evict(struct vt_rot_priv *p)
++{
++	volatile const u64 *q = (volatile const u64 *)p->evict_base;
++	ulong n = p->evict_size / sizeof(u64);
++	u64 sink = 0;
++	ulong i;
++
++	for (i = 0; i < n; i += 64 / sizeof(u64))
++		sink += q[i];
++	(void)sink;
++	mb();
++}
++
++static int vt_rot_exchange(struct udevice *dev, struct vt_rot_priv *p,
++			   u16 opcode, u32 param, u64 addr1, u64 addr2,
++			   ulong timeout_ms, struct viettel_rot_rsp *rsp)
++{
++	struct viettel_mbx_req rq = {
++		.cmd	= opcode | (VT_ROT_PROTO_VER << VT_MBX_CMD_PROTO_SHIFT),
++		.param	= param,
++		.addr1	= addr1,
++		.addr2	= addr2,
++	};
++	struct viettel_mbx_rsp rs;
++	ulong start;
++	int ret, aret;
++
++	memset(rsp, 0, sizeof(*rsp));
++	p->requests++;
++
++	ret = mbox_send(&p->chan, &rq);
++	if (ret == -ETIMEDOUT) {
++		/* Not taken: no RoT firmware serving the channel */
++		p->timeouts++;
++		return ret;
++	}
++	if (ret) {
++		dev_err(dev, "op 0x%04x: send failed %d\n", opcode, ret);
++		p->errors++;
++		/* A channel left open by an earlier failure: close it so the
++		 * next request can go (the failed one is not resent). */
++		if (ret == -EBUSY)
++			viettel_mbx_abort(&p->chan, VT_ROT_ABORT_TIMEOUT_MS);
++		return ret;
++	}
++	start = get_timer(0);
++	for (;;) {
++		/* the uclass turns the provider's -ENODATA into -ETIMEDOUT */
++		ret = mbox_recv(&p->chan, &rs, 0);
++		if (ret != -ETIMEDOUT && ret != -ENODATA)
++			break;
++		if (get_timer(start) > timeout_ms) {
++			ret = -ETIMEDOUT;
++			break;
++		}
++		if (ctrlc()) {
++			ret = -EINTR;
++			break;
++		}
++		udelay(10);
++	}
++	rsp->ms = get_timer(start);
++
++	if (ret == -ETIMEDOUT || ret == -EINTR || ret == -EIO) {
++		/* No reply (or one we could not close): abort, never replay */
++		aret = viettel_mbx_abort(&p->chan, VT_ROT_ABORT_TIMEOUT_MS);
++		if (aret)
++			dev_err(dev, "op 0x%04x: abort failed %d\n", opcode, aret);
++		if (ret == -ETIMEDOUT)
++			p->timeouts++;
++		else
++			p->errors++;
++		return aret && ret != -EINTR ? -EIO : ret;
++	}
++
++	rsp->status = rs.status;
++	rsp->err_cat = VT_MBX_ST_ERR_CAT(rs.status);
++	rsp->nwords = rs.nwords;
++	memcpy(rsp->word, rs.word, sizeof(rsp->word));
++	rsp->info = rs.word[0];
++	if (ret) {
++		p->errors++;
++		return ret;			/* -EPROTO: bad RSP_LEN */
++	}
++	if (rs.status & VT_MBX_ST_WR_REJECT) {
++		/* Part of what we wrote was dropped: the request is not ours */
++		dev_err(dev, "op 0x%04x: WR_REJECT (STATUS 0x%08x)\n", opcode,
++			rs.status);
++		p->errors++;
++		return -EPROTO;
++	}
++	/* Fail closed: any error indication makes it a refusal */
++	if (rsp->err_cat != VT_ROT_CAT_NONE || (rs.status & VT_MBX_ST_ERROR) ||
++	    rsp->info) {
++		p->refused++;
++		return rsp->err_cat ? (int)rsp->err_cat : (int)VT_ROT_CAT_INTERNAL;
++	}
++	return 0;
++}
++
++/* HDSD 6.7: REPORT_STAGE_COMPLETE is the stage's first transaction. */
++static void vt_rot_auto_report(struct udevice *dev, struct vt_rot_priv *p)
++{
++	struct viettel_rot_rsp rsp;
++	int ret;
++
++	if (p->reported || !p->report_step)
++		return;
++	p->reported = true;
++	ret = vt_rot_exchange(dev, p, VT_ROT_OP_REPORT_STAGE_COMPLETE,
++			      p->report_step & 0xFF, 0, 0, p->cmd_timeout_ms, &rsp);
++	if (ret)
++		dev_warn(dev, "REPORT_STAGE_COMPLETE(%u): %d (%s, info %s)\n",
++			 p->report_step, ret, viettel_rot_cat_name(rsp.err_cat),
++			 viettel_rot_info_name(rsp.info));
++	else
++		dev_info(dev, "REPORT_STAGE_COMPLETE(%u) OK\n", p->report_step);
++	/* A REPORT that got no answer is tried again with the next request */
++	if (ret < 0)
++		p->reported = false;
++}
++
++int viettel_rot_get(struct udevice **devp)
++{
++	return uclass_get_device_by_driver(UCLASS_FIRMWARE,
++					   DM_DRIVER_GET(viettel_rot), devp);
++}
++
++static int vt_rot_dev(struct udevice **devp)
++{
++	if (*devp)
++		return 0;
++	return viettel_rot_get(devp) ? -ENODEV : 0;
++}
++
++int viettel_rot_request(struct udevice *dev, u16 opcode, u32 param, u64 addr1,
++			u64 addr2, ulong timeout_ms, struct viettel_rot_rsp *rsp)
++{
++	struct vt_rot_priv *p;
++
++	if (!rsp)
++		return -EINVAL;
++	memset(rsp, 0, sizeof(*rsp));
++	if (vt_rot_dev(&dev))
++		return -ENODEV;
++	p = dev_get_priv(dev);
++	if (opcode == VT_ROT_OP_REPORT_STAGE_COMPLETE)
++		p->reported = true;
++	else
++		vt_rot_auto_report(dev, p);
++	return vt_rot_exchange(dev, p, opcode, param, addr1, addr2,
++			       timeout_ms ? timeout_ms : p->cmd_timeout_ms, rsp);
++}
++
++int viettel_rot_get_version(struct udevice *dev, struct viettel_rot_rsp *rsp)
++{
++	return viettel_rot_request(dev, VT_ROT_OP_GET_VERSION, 0, 0, 0, 0, rsp);
++}
++
++int viettel_rot_get_boot_state(struct udevice *dev, struct viettel_rot_rsp *rsp)
++{
++	return viettel_rot_request(dev, VT_ROT_OP_GET_BOOT_STATE, 0, 0, 0, 0, rsp);
++}
++
++int viettel_rot_report_stage(struct udevice *dev, u32 step,
++			     struct viettel_rot_rsp *rsp)
++{
++	if (!step || step > 0xFF)
++		return -EINVAL;
++	return viettel_rot_request(dev, VT_ROT_OP_REPORT_STAGE_COMPLETE, step,
++				   0, 0, 0, rsp);
++}
++
++/*
++ * VERIFY_IMAGE (HDSD 6.3): header + key + signature at hdr_addr (8-byte
++ * aligned), the payload already at the manifest's load_address.  The RoT
++ * reads both from DDR.
++ */
++int viettel_rot_verify_image(struct udevice *dev, ulong hdr_addr, u32 core_id,
++			     bool start, ulong timeout_ms,
++			     struct viettel_rot_rsp *rsp)
++{
++	struct vt_rot_priv *p;
++	u32 param = VT_ROT_VERIFY_CORE_ID(core_id) | (start ? VT_ROT_VERIFY_START : 0);
++
++	if (!rsp)
++		return -EINVAL;
++	memset(rsp, 0, sizeof(*rsp));
++	if (!hdr_addr || (hdr_addr & 7) || (start && core_id == VT_ROT_CORE_ID_NONE))
++		return -EINVAL;
++	if (vt_rot_dev(&dev))
++		return -ENODEV;
++	p = dev_get_priv(dev);
++	vt_rot_dcache_evict(p);
++	return viettel_rot_request(dev, VT_ROT_OP_VERIFY_IMAGE, param, hdr_addr,
++				   0, timeout_ms ? timeout_ms : p->verify_timeout_ms,
++				   rsp);
++}
++
++int viettel_rot_get_info(struct udevice *dev, struct viettel_rot_info *info)
++{
++	struct vt_rot_priv *p;
++
++	if (vt_rot_dev(&dev))
++		return -ENODEV;
++	p = dev_get_priv(dev);
++	info->mbox_dev = p->chan.dev ? p->chan.dev->name : "?";
++	info->channel = p->chan.id;
++	info->report_step = p->report_step;
++	info->reported = p->reported;
++	info->cmd_timeout_ms = p->cmd_timeout_ms;
++	info->verify_timeout_ms = p->verify_timeout_ms;
++	info->requests = p->requests;
++	info->refused = p->refused;
++	info->timeouts = p->timeouts;
++	info->errors = p->errors;
++	return 0;
++}
++
++int viettel_rot_mbox_regs(struct udevice *dev, u32 regs[8])
++{
++	if (vt_rot_dev(&dev))
++		return -ENODEV;
++	return viettel_mbx_regs(&((struct vt_rot_priv *)dev_get_priv(dev))->chan,
++				regs);
++}
++
++static int vt_rot_probe(struct udevice *dev)
++{
++	struct vt_rot_priv *p = dev_get_priv(dev);
++	int ret;
++
++	ret = mbox_get_by_name(dev, "boot", &p->chan);
++	if (ret) {
++		dev_err(dev, "no \"boot\" mailbox: %d\n", ret);
++		return ret;
++	}
++	p->report_step = dev_read_u32_default(dev, "viettel,report-step", 0);
++	p->cmd_timeout_ms = dev_read_u32_default(dev, "viettel,cmd-timeout-ms",
++						 VT_ROT_DEF_CMD_TIMEOUT_MS);
++	p->verify_timeout_ms = dev_read_u32_default(dev, "viettel,verify-timeout-ms",
++						    VT_ROT_DEF_VERIFY_TIMEOUT_MS);
++	p->evict_size = dev_read_u32_default(dev, "viettel,dcache-evict-size", 0x2000);
++	/* Clean memory to read: this U-Boot's own text, 4 KiB aligned */
++	p->evict_base = ALIGN_DOWN((ulong)&vt_rot_dcache_evict, 0x1000);
++	/* Nothing is sent here: the RoT may start after U-Boot */
++	return 0;
++}
++
++static const struct udevice_id vt_rot_ids[] = {
++	{ .compatible = "viettel,rot-boot-service" },
++	{ }
++};
++
++U_BOOT_DRIVER(viettel_rot) = {
++	.name		= "viettel-rot",
++	.id		= UCLASS_FIRMWARE,
++	.of_match	= vt_rot_ids,
++	.probe		= vt_rot_probe,
++	.priv_auto	= sizeof(struct vt_rot_priv),
++};
+diff --git a/drivers/mailbox/Kconfig b/drivers/mailbox/Kconfig
+index 47f24e0a02e..7a829d1b557 100644
+--- a/drivers/mailbox/Kconfig
++++ b/drivers/mailbox/Kconfig
+@@ -58,4 +58,14 @@ config ZYNQMP_IPI
+ 	help
+ 	  This enables support for the Xilinx ZynqMP Inter Processor Interrupt
+ 	  communication controller.
++
++config VIETTEL_MBX_MINI
++	bool "Viettel mbx_mini mailbox (KV260 dual Rocket RoT mailbox)"
++	depends on DM_MAILBOX
++	help
++	  Application (requester) side of the mbx_mini mailbox between the
++	  KV260 app Rocket (U-Boot) and the CSU Rocket that runs the RoT
++	  firmware. Register layout of the RoT mailbox (mailbox_app.h):
++	  CMD, PARAM, ADDR1/2, CTRL, STATUS, WDATA, RDATA per 4 KiB channel.
++	  Polled; one request per channel at a time.
+ endmenu
+diff --git a/drivers/mailbox/Makefile b/drivers/mailbox/Makefile
+index 59e8d0de93c..f24366c32db 100644
+--- a/drivers/mailbox/Makefile
++++ b/drivers/mailbox/Makefile
+@@ -11,3 +11,4 @@ obj-$(CONFIG_STM32_IPCC) += stm32-ipcc.o
+ obj-$(CONFIG_TEGRA_HSP) += tegra-hsp.o
+ obj-$(CONFIG_K3_SEC_PROXY) += k3-sec-proxy.o
+ obj-$(CONFIG_ZYNQMP_IPI) += zynqmp-ipi.o
++obj-$(CONFIG_VIETTEL_MBX_MINI) += viettel_mbx_mini.o
+diff --git a/drivers/mailbox/viettel_mbx_mini.c b/drivers/mailbox/viettel_mbx_mini.c
+new file mode 100644
+index 00000000000..f8ec8ddbeba
+--- /dev/null
++++ b/drivers/mailbox/viettel_mbx_mini.c
+@@ -0,0 +1,307 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * Viettel mbx_mini mailbox, application (requester) side.
++ *
++ * mbx_mini (driver_u-boot/mailbox_hw/mbx_mini) gives each channel ch a 4 KiB
++ * page at ch * 0x1000 with the register layout of the RoT mailbox
++ * (rot/include/rot/device/mailbox_app.h): CMD, PARAM, ADDR1/2, CTRL,
++ * STATUS, WDATA (push), RDATA (pop).  The block itself only stores what is
++ * written; STATUS (BUSY, RSP_READY, ERR_CAT, RSP_LEN) and the effect of CTRL
++ * (RSP_ACK, ABORT) are produced by the RoT firmware's mailbox engine, a few
++ * microseconds to milliseconds later.  So this provider never trusts a
++ * STATUS read right after its own write:
++ *   - before a request and after RSP_ACK it waits for the channel to be
++ *     idle: a request written while the engine still sees the previous one
++ *     busy is rejected by the engine (WR_REJECT) and lost;
++ *   - after CMD it waits for the engine to take the request (BUSY,
++ *     RSP_READY or ABORT_PEND seen): until then "idle" only means "not seen
++ *     yet", and an ABORT could not be told apart from no request at all.
++ *     A request nobody takes within viettel,idle-timeout-ms is reported as
++ *     -ETIMEDOUT (no RoT firmware running); the RoT clears it at its init.
++ *
++ * One request per channel at a time, polled (CMD.IRQ_EN stays 0).
++ *   send: STATUS idle -> PARAM, ADDR1, ADDR2, WDATA x n -> barrier -> CMD
++ *         -> taken by the engine
++ *   recv: STATUS.RSP_READY ? read STATUS, RDATA x RSP_LEN/4, CTRL.RSP_ACK,
++ *         wait idle : -ENODATA
++ * Interpreting the reply (ERR_CAT, INFO, WR_REJECT) is the client's job
++ * (drivers/firmware/firmware-viettel-rot.c).
++ *
++ * 32-bit accesses only: mbx_mini rejects byte accesses and 64-bit accesses
++ * to the WDATA|RDATA cell, and this Rocket does not trap on the bus error.
++ */
++
++#include <common.h>
++#include <dm.h>
++#include <errno.h>
++#include <log.h>
++#include <mailbox-uclass.h>
++#include <time.h>
++#include <asm/io.h>
++#include <dm/device_compat.h>
++#include <linux/delay.h>
++#include <viettel_rot.h>
++
++#define VT_MBX_MAX_CHANNELS		16u
++#define VT_MBX_DEF_CHANNELS		9u
++#define VT_MBX_DEF_IDLE_TIMEOUT_MS	1000u
++
++struct vt_mbx_priv {
++	void __iomem *base;
++	u32 nch;
++	ulong idle_timeout_ms;
++	u32 pending;			/* bit ch: request taken, reply not read */
++	u32 claimed;			/* bit ch: owned by a client */
++};
++
++static const struct mbox_ops vt_mbx_ops;
++
++static void __iomem *reg(struct vt_mbx_priv *p, ulong ch, u32 off)
++{
++	return p->base + VT_MBX_PAGE(ch) + off;
++}
++
++static u32 st_read(struct vt_mbx_priv *p, ulong ch)
++{
++	return readl(reg(p, ch, VT_MBX_STATUS));
++}
++
++#define VT_MBX_ST_OPEN	(VT_MBX_ST_BUSY | VT_MBX_ST_RSP_READY | VT_MBX_ST_ABORT_PEND)
++
++/* BUSY, RSP_READY and ABORT_PEND all clear: the engine has nothing open. */
++static bool st_idle(u32 s)
++{
++	return !(s & VT_MBX_ST_OPEN);
++}
++
++static int wait_idle(struct vt_mbx_priv *p, ulong ch, ulong timeout_ms, u32 *st)
++{
++	ulong start = get_timer(0);
++	u32 s;
++
++	for (;;) {
++		s = st_read(p, ch);
++		if (st_idle(s))
++			break;
++		if (get_timer(start) > timeout_ms) {
++			if (st)
++				*st = s;
++			return -ETIMEDOUT;
++		}
++		udelay(1);
++	}
++	if (st)
++		*st = s;
++	return 0;
++}
++
++static struct vt_mbx_priv *chan_priv(struct mbox_chan *chan)
++{
++	if (!chan || !chan->dev || chan->dev->driver->ops != &vt_mbx_ops)
++		return NULL;
++	return dev_get_priv(chan->dev);
++}
++
++static int vt_mbx_request(struct mbox_chan *chan)
++{
++	struct vt_mbx_priv *p = dev_get_priv(chan->dev);
++
++	if (chan->id >= p->nch)
++		return -EINVAL;
++	if (p->claimed & BIT(chan->id))
++		return -EBUSY;
++	p->claimed |= BIT(chan->id);
++	return 0;
++}
++
++static int vt_mbx_rfree(struct mbox_chan *chan)
++{
++	struct vt_mbx_priv *p = dev_get_priv(chan->dev);
++
++	/* Free is not an abort: keep a channel with a request in flight. */
++	if (p->pending & BIT(chan->id))
++		return -EBUSY;
++	p->claimed &= ~BIT(chan->id);
++	return 0;
++}
++
++static int vt_mbx_send(struct mbox_chan *chan, const void *data)
++{
++	struct vt_mbx_priv *p = dev_get_priv(chan->dev);
++	const struct viettel_mbx_req *rq = data;
++	ulong ch = chan->id, start;
++	u32 s, i;
++	int ret;
++
++	if (!rq || (rq->wwords && !rq->wdata) || rq->wwords > VT_MBX_FIFO_WORDS)
++		return -EINVAL;
++	/* Polled protocol: no IRQ_EN, no reserved bits, a protocol version */
++	if ((rq->cmd & (VT_MBX_CMD_IRQ_EN | VT_MBX_CMD_RSVD_MASK)) ||
++	    !(rq->cmd & VT_MBX_CMD_PROTO_MASK))
++		return -EINVAL;
++	if (p->pending & BIT(ch))
++		return -EBUSY;
++
++	/* 1. channel free: the engine has finished the previous exchange */
++	ret = wait_idle(p, ch, p->idle_timeout_ms, &s);
++	if (ret) {
++		dev_dbg(chan->dev, "ch%lu not idle, STATUS 0x%08x\n", ch, s);
++		return -EBUSY;
++	}
++
++	/* 2. arguments and payload, 3. CMD last (the doorbell) */
++	writel(rq->param, reg(p, ch, VT_MBX_PARAM));
++	writel(lower_32_bits(rq->addr1), reg(p, ch, VT_MBX_ADDR1_LO));
++	writel(upper_32_bits(rq->addr1), reg(p, ch, VT_MBX_ADDR1_HI));
++	writel(lower_32_bits(rq->addr2), reg(p, ch, VT_MBX_ADDR2_LO));
++	writel(upper_32_bits(rq->addr2), reg(p, ch, VT_MBX_ADDR2_HI));
++	for (i = 0; i < rq->wwords; i++)
++		writel(rq->wdata[i], reg(p, ch, VT_MBX_WDATA));
++	mb();
++	writel(rq->cmd, reg(p, ch, VT_MBX_CMD));
++
++	/* 4a. wait for the engine to take it (STATUS was idle before CMD) */
++	start = get_timer(0);
++	while (st_idle(s = st_read(p, ch))) {
++		if (get_timer(start) > p->idle_timeout_ms) {
++			dev_dbg(chan->dev, "ch%lu: request not taken\n", ch);
++			return -ETIMEDOUT;
++		}
++		udelay(1);
++	}
++	p->pending |= BIT(ch);
++	return 0;
++}
++
++static int vt_mbx_recv(struct mbox_chan *chan, void *data)
++{
++	struct vt_mbx_priv *p = dev_get_priv(chan->dev);
++	struct viettel_mbx_rsp *rs = data;
++	ulong ch = chan->id;
++	u32 s, len, i;
++	int ret = 0;
++
++	if (!rs)
++		return -EINVAL;
++	if (!(p->pending & BIT(ch)))
++		return -ENODATA;
++	s = st_read(p, ch);
++	if (!(s & VT_MBX_ST_RSP_READY))
++		return -ENODATA;		/* not yet: the caller keeps the deadline */
++
++	memset(rs, 0, sizeof(*rs));
++	rs->status = s;
++	len = VT_MBX_ST_RSP_LEN(s);
++	/* Never read more than announced, nor more than fits: an over-long or
++	 * unaligned reply is refused unread and discarded by RSP_ACK. */
++	if (len < 4 || (len & 3) || len / 4 > VT_MBX_RSP_MAX_WORDS) {
++		dev_err(chan->dev, "ch%lu bad RSP_LEN %u (STATUS 0x%08x)\n", ch, len, s);
++		ret = -EPROTO;
++	} else {
++		for (i = 0; i < len / 4; i++)
++			rs->word[i] = readl(reg(p, ch, VT_MBX_RDATA));
++		rs->nwords = len / 4;
++	}
++
++	/* 7. RSP_ACK whatever was read; the engine empties the outbox */
++	mb();
++	writel(VT_MBX_CTRL_RSP_ACK, reg(p, ch, VT_MBX_CTRL));
++	if (wait_idle(p, ch, p->idle_timeout_ms, &s)) {
++		/* Still pending: the next send would be rejected.  Keep the
++		 * channel marked so the client aborts or resets it first. */
++		dev_err(chan->dev, "ch%lu not idle after RSP_ACK, STATUS 0x%08x\n",
++			ch, s);
++		return -EIO;
++	}
++	p->pending &= ~BIT(ch);
++	return ret;
++}
++
++int viettel_mbx_abort(struct mbox_chan *chan, ulong timeout_ms)
++{
++	struct vt_mbx_priv *p = chan_priv(chan);
++	ulong ch, start;
++	u32 s;
++
++	if (!p)
++		return -EINVAL;
++	ch = chan->id;
++	/* Nothing taken by the engine: nothing to abort (see send) */
++	if (!(p->pending & BIT(ch)))
++		return 0;
++	/* Taken, so BUSY/RSP_READY is set until the engine ends the request:
++	 * idle from here on really means ended. */
++	writel(VT_MBX_CTRL_ABORT, reg(p, ch, VT_MBX_CTRL));
++	start = get_timer(0);
++	for (;;) {
++		s = st_read(p, ch);
++		if (s & VT_MBX_ST_RSP_READY) {
++			/* The reply won the race (or the engine answered the
++			 * abort): discard it, never report it as a pass. */
++			writel(VT_MBX_CTRL_RSP_ACK, reg(p, ch, VT_MBX_CTRL));
++		} else if (st_idle(s)) {
++			p->pending &= ~BIT(ch);
++			return 0;
++		}
++		if (get_timer(start) > timeout_ms)
++			return -ETIMEDOUT;
++		udelay(10);
++	}
++}
++
++int viettel_mbx_regs(struct mbox_chan *chan, u32 regs[8])
++{
++	struct vt_mbx_priv *p = chan_priv(chan);
++	u32 i;
++
++	if (!p)
++		return -EINVAL;
++	for (i = 0; i < 8; i++)		/* CMD..STATUS, offsets 0x00..0x1C */
++		regs[i] = readl(reg(p, chan->id, 4 * i));
++	return 0;
++}
++
++static int vt_mbx_probe(struct udevice *dev)
++{
++	struct vt_mbx_priv *p = dev_get_priv(dev);
++	fdt_addr_t addr;
++	fdt_size_t size;
++
++	addr = dev_read_addr_size(dev, &size);
++	if (addr == FDT_ADDR_T_NONE)
++		return -EINVAL;
++	p->nch = dev_read_u32_default(dev, "viettel,num-channels",
++				      VT_MBX_DEF_CHANNELS);
++	if (!p->nch || p->nch > VT_MBX_MAX_CHANNELS ||
++	    size < (fdt_size_t)p->nch * 0x1000)
++		return -EINVAL;
++	p->idle_timeout_ms = dev_read_u32_default(dev, "viettel,idle-timeout-ms",
++						  VT_MBX_DEF_IDLE_TIMEOUT_MS);
++	p->base = dev_remap_addr(dev);
++	if (!p->base)
++		return -ENOMEM;
++	/* Nothing is written here: the RoT may not run yet, and a stale
++	 * request is the RoT engine's to clear (its init flushes WCAP). */
++	return 0;
++}
++
++static const struct mbox_ops vt_mbx_ops = {
++	.request	= vt_mbx_request,
++	.rfree		= vt_mbx_rfree,
++	.send		= vt_mbx_send,
++	.recv		= vt_mbx_recv,
++};
++
++static const struct udevice_id vt_mbx_ids[] = {
++	{ .compatible = "viettel,mbx-mini" },
++	{ }
++};
++
++U_BOOT_DRIVER(viettel_mbx_mini) = {
++	.name		= "viettel-mbx-mini",
++	.id		= UCLASS_MAILBOX,
++	.of_match	= vt_mbx_ids,
++	.probe		= vt_mbx_probe,
++	.priv_auto	= sizeof(struct vt_mbx_priv),
++	.ops		= &vt_mbx_ops,
++};
+diff --git a/include/configs/qemu-riscv.h b/include/configs/qemu-riscv.h
+index 3969b3217f1..6164992d085 100644
+--- a/include/configs/qemu-riscv.h
++++ b/include/configs/qemu-riscv.h
+@@ -238,7 +238,28 @@
+ 		"bootm ${fit_addr_r}#conf-kv260; " \
+ 		"echo KV260 QSPI FIT verification or boot failed; false; " \
+ 		"else echo KV260 QSPI FIT copy failed; false; fi\0" \
+-	"boot_jtag=setenv image_addr_r ${kernel_addr_r}; run boot_image\0"
++	"boot_jtag=setenv image_addr_r ${kernel_addr_r}; run boot_image\0" \
++	"rot_hdr_len=0x80\0" \
++	"rot_hdr_qspi=0xc3900000\0" \
++	"rot_verify_fit=setexpr rot_hdr_addr ${fit_addr_r} - ${rot_hdr_len}; " \
++		"viettel_secure hdr ${rot_hdr_addr} && " \
++		"viettel_secure ${fit_addr_r} ${viettel_size} ${rot_hdr_addr}\0" \
++	"boot_fit_secure=if run rot_verify_fit; then " \
++		"setenv bootargs root=/dev/ram0 rw console=hvc0 earlycon=sbi; " \
++		"bootm ${fit_addr_r}#conf-kv260; " \
++		"echo KV260 FIT boot failed after RoT verify; false; " \
++		"else echo KV260 RoT refused the FIT -- not booting; false; fi\0" \
++	"load_fit_qspi=cp.b 0xc0600000 0x48000000 0x900000 && " \
++		"cp.b 0xc1000000 0x48900000 0x5b9e00 && " \
++		"cp.b 0xc1a00000 0x48eb9e00 0x280000 && " \
++		"cp.b 0xc2300000 0x49139e00 0x1330ba2\0" \
++	"boot_qspi_secure=echo KV260 QSPI FIT boot, verified by the RoT; " \
++		"setexpr rot_hdr_addr ${fit_addr_r} - ${rot_hdr_len}; " \
++		"if test -n \"${rot_hdr_qspi}\"; then " \
++		"cp.b ${rot_hdr_qspi} ${rot_hdr_addr} ${rot_hdr_len}; " \
++		"else echo RoT header expected at ${rot_hdr_addr} (JTAG); fi; " \
++		"if run load_fit_qspi; then run boot_fit_secure; " \
++		"else echo KV260 QSPI copy failed; false; fi\0"
+ #define CFG_STD_DEVICES_SETTINGS "stdin=serial\0stdout=serial\0stderr=serial\0"
+ #define BOOT_TARGET_DEVICES(func)
+ #else
+diff --git a/include/viettel_rot.h b/include/viettel_rot.h
+new file mode 100644
+index 00000000000..49cb3f6483c
+--- /dev/null
++++ b/include/viettel_rot.h
+@@ -0,0 +1,200 @@
++/* SPDX-License-Identifier: GPL-2.0+ */
++/*
++ * Viettel RoT boot service over the mbx_mini mailbox: shared definitions.
++ *
++ * Three layers, as the Xilinx ZynqMP secure path (zynqmp-ipi ->
++ * firmware-zynqmp -> "zynqmp secure"):
++ *
++ *   cmd/viettel_secure.c              "viettel_secure" command
++ *   drivers/firmware/firmware-viettel-rot.c
++ *                                     RoT boot service client (UCLASS_FIRMWARE)
++ *   drivers/mailbox/viettel_mbx_mini.c
++ *                                     mbx_mini application side (UCLASS_MAILBOX)
++ *
++ * The register map is the application side of the RoT mailbox,
++ * rot/include/rot/device/mailbox_app.h; opcodes, ERR_CAT and INFO are
++ * rot/include/rot/mbx/mbx_proto.h; the manifest is rot/include/rot/sec/
++ * sec_image.h.  Keep them in step with the RoT release.
++ */
++#ifndef __VIETTEL_ROT_H
++#define __VIETTEL_ROT_H
++
++#include <linux/types.h>
++
++struct mbox_chan;
++struct udevice;
++
++/* --- mbx_mini application side, channel ch at ch * 0x1000 ---------- */
++#define VT_MBX_PAGE(ch)			((ch) * 0x1000u)
++#define VT_MBX_CMD			0x00u
++#define VT_MBX_PARAM			0x04u
++#define VT_MBX_ADDR1_LO			0x08u
++#define VT_MBX_ADDR1_HI			0x0Cu
++#define VT_MBX_ADDR2_LO			0x10u
++#define VT_MBX_ADDR2_HI			0x14u
++#define VT_MBX_CTRL			0x18u
++#define VT_MBX_STATUS			0x1Cu
++#define VT_MBX_WDATA			0x20u	/* push: never read, never 64-bit */
++#define VT_MBX_RDATA			0x24u	/* pop:  never write, never 64-bit */
++
++#define VT_MBX_CMD_OPCODE(op)		((op) & 0xFFFFu)
++#define VT_MBX_CMD_PROTO_SHIFT		16
++#define VT_MBX_CMD_PROTO_MASK		(0xFu << VT_MBX_CMD_PROTO_SHIFT)
++#define VT_MBX_CMD_RSVD_MASK		(0x7FFu << 20)
++#define VT_MBX_CMD_IRQ_EN		BIT(31)
++
++#define VT_MBX_CTRL_ABORT		BIT(0)
++#define VT_MBX_CTRL_RSP_ACK		BIT(1)
++
++#define VT_MBX_ST_BUSY			BIT(0)
++#define VT_MBX_ST_RSP_READY		BIT(1)
++#define VT_MBX_ST_ERROR			BIT(2)
++#define VT_MBX_ST_ABORT_PEND		BIT(3)
++#define VT_MBX_ST_WR_REJECT		BIT(4)
++#define VT_MBX_ST_CHAN_DIS		BIT(5)	/* [PROPOSED] in the release */
++#define VT_MBX_ST_IN_OVF		BIT(6)	/* [PROPOSED] in the release */
++#define VT_MBX_ST_ERR_CAT(s)		(((s) >> 8) & 0xFu)
++#define VT_MBX_ST_RSP_LEN(s)		(((s) >> 16) & 0xFFFFu)
++
++#define VT_MBX_FIFO_WORDS		128u	/* WDATA / RDATA depth of mbx_mini */
++#define VT_MBX_RSP_MAX_WORDS		16u	/* largest reply this client takes */
++
++/*
++ * One request and one reply on a mailbox channel: the message types of the
++ * viettel,mbx-mini provider (mbox_send / mbox_recv).  Host structures, not
++ * a wire format: the provider writes them field by field.
++ */
++struct viettel_mbx_req {
++	u32 cmd;			/* opcode | proto << 16, IRQ_EN clear */
++	u32 param;
++	u64 addr1;
++	u64 addr2;
++	const u32 *wdata;		/* WDATA payload, may be NULL */
++	u32 wwords;			/* <= VT_MBX_FIFO_WORDS */
++};
++
++struct viettel_mbx_rsp {
++	u32 status;			/* STATUS when RSP_READY was seen */
++	u32 nwords;			/* words read from RDATA */
++	u32 word[VT_MBX_RSP_MAX_WORDS];
++};
++
++/*
++ * Provider extensions (no generic mailbox op exists for them).
++ * abort: CTRL.ABORT on the request in flight, wait (bounded) until the
++ *        channel is idle again; a reply that wins the race is discarded.
++ * regs:  CMD..STATUS of the channel, 8 words; never touches the FIFOs.
++ */
++int viettel_mbx_abort(struct mbox_chan *chan, ulong timeout_ms);
++int viettel_mbx_regs(struct mbox_chan *chan, u32 regs[8]);
++
++/* --- boot service (mbx_proto.h) ------------------------------------- */
++#define VT_ROT_PROTO_VER		1u
++
++#define VT_ROT_OP_VERIFY_IMAGE		0x0101u
++#define VT_ROT_OP_GET_BOOT_STATE	0x0102u
++#define VT_ROT_OP_CORE_HOLD		0x0103u
++#define VT_ROT_OP_CORE_RELEASE		0x0104u
++#define VT_ROT_OP_REPORT_STAGE_COMPLETE	0x0105u
++#define VT_ROT_OP_GET_VERSION		0x0501u
++
++#define VT_ROT_VERIFY_START		BIT(0)
++#define VT_ROT_VERIFY_CORE_ID(id)	(((id) & 0xFFu) << 8)
++#define VT_ROT_CORE_ID_NONE		0xFFu
++
++#define VT_ROT_CAT_NONE			0u
++#define VT_ROT_CAT_MANIFEST		1u
++#define VT_ROT_CAT_SIGNATURE		2u
++#define VT_ROT_CAT_ROLLBACK		3u
++#define VT_ROT_CAT_RANGE		4u
++#define VT_ROT_CAT_STATE		5u
++#define VT_ROT_CAT_WORK_BOUND		6u
++#define VT_ROT_CAT_BUSY			7u
++#define VT_ROT_CAT_UNSUPPORTED		8u
++#define VT_ROT_CAT_LIFECYCLE		9u
++#define VT_ROT_CAT_REQUEST		10u
++#define VT_ROT_CAT_DENIED		11u
++#define VT_ROT_CAT_INTERNAL		12u
++#define VT_ROT_CAT_CORE_START		13u
++
++#define VT_ROT_BOOT_ST_INIT		0x00u
++#define VT_ROT_BOOT_ST_ROT_FW_OK	0x01u
++#define VT_ROT_BOOT_ST_BMU_OK		0x02u
++#define VT_ROT_BOOT_ST_STEP(n)		(0x10u + (n))
++#define VT_ROT_BOOT_ST_OS_RUNNING	0xF0u
++
++/* --- image manifest v1 header (sec_image.h), little endian ----------- */
++#define VT_ROT_MF_HEADER_LEN		0x40u
++#define VT_ROT_MF_SIG_ED25519		0x0E2u
++#define VT_ROT_MF_SIG_ED25519_LEN	64u
++
++struct viettel_rot_manifest {
++	u32 magic;
++	u16 manifest_version;
++	u16 header_size;
++	u32 image_size;
++	u32 image_crc32;
++	u64 load_address;
++	u64 entry_address;
++	u32 flags;
++	u32 monotonic_version;
++	u32 platform_id;
++	u32 image_type;
++	u32 header_crc32;
++	u16 signature_algorithm;
++	u16 key_slot;
++	u8  attach_public_key;
++	u8  key_digest_alg;
++	u16 public_key_size;
++	u32 reserved1;
++} __packed;
++
++/* One boot-service answer. */
++struct viettel_rot_rsp {
++	u32 status;			/* STATUS with RSP_READY */
++	u32 err_cat;			/* STATUS.ERR_CAT */
++	u32 info;			/* word 0 of the reply */
++	u32 nwords;
++	u32 word[VT_MBX_RSP_MAX_WORDS];
++	ulong ms;			/* CMD written to RSP_READY seen */
++};
++
++/*
++ * All return 0 when the RoT answered ERR_CAT NONE and INFO 0, a positive
++ * ERR_CAT when it refused (rsp filled in), or a negative errno when there
++ * was no valid answer: -ENODEV (no RoT device), -ETIMEDOUT, -EINTR
++ * (Ctrl-C), -EBUSY (channel not idle), -EPROTO (malformed reply),
++ * -EIO (the mailbox could not be brought back to idle).
++ * dev = NULL takes the first "viettel,rot-boot-service" device.
++ */
++int viettel_rot_get(struct udevice **devp);
++int viettel_rot_request(struct udevice *dev, u16 opcode, u32 param, u64 addr1,
++			u64 addr2, ulong timeout_ms, struct viettel_rot_rsp *rsp);
++int viettel_rot_get_version(struct udevice *dev, struct viettel_rot_rsp *rsp);
++int viettel_rot_get_boot_state(struct udevice *dev, struct viettel_rot_rsp *rsp);
++int viettel_rot_report_stage(struct udevice *dev, u32 step,
++			     struct viettel_rot_rsp *rsp);
++int viettel_rot_verify_image(struct udevice *dev, ulong hdr_addr, u32 core_id,
++			     bool start, ulong timeout_ms,
++			     struct viettel_rot_rsp *rsp);
++
++/* Driver state for "viettel_secure info". */
++struct viettel_rot_info {
++	const char *mbox_dev;
++	ulong channel;
++	u32 report_step;		/* 0 = no automatic REPORT */
++	bool reported;
++	ulong cmd_timeout_ms;
++	ulong verify_timeout_ms;
++	u32 requests, refused, timeouts, errors;
++};
++int viettel_rot_get_info(struct udevice *dev, struct viettel_rot_info *info);
++int viettel_rot_mbox_regs(struct udevice *dev, u32 regs[8]);
++
++/* Header + attached key + signature in bytes; 0 if not a v1 Ed25519 header. */
++ulong viettel_rot_manifest_region_len(const struct viettel_rot_manifest *mf);
++
++const char *viettel_rot_cat_name(u32 err_cat);
++const char *viettel_rot_info_name(u32 info);
++
++#endif /* __VIETTEL_ROT_H */
+-- 
+2.43.0
+
